@@ -1,1 +1,16 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.pnpm-store/
+.env
+.env.*
+!.env.example
+*.local
+*.log
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+media-originals/
