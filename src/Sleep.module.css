@@ -1,0 +1,138 @@
+.gallery {
+  position: fixed;
+  inset: 0;
+  max-width: 500px;
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at top, #352836, #100e15 65%);
+  color: #ffecd1;
+  font: 14px system-ui;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.gallery button {
+  cursor: pointer;
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+.gallery header {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  text-align: center;
+  padding: 10px;
+}
+.gallery h1 {
+  font:
+    normal clamp(22px, 6.5vw, 30px) Georgia,
+    serif;
+  margin: 0;
+}
+.gallery :where(header) button {
+  font:
+    36px / 46px Georgia,
+    serif;
+}
+.gallery small {
+  font-size: 12px;
+  color: #e5c4aa;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 10px;
+  overflow: auto;
+  align-content: start;
+  padding: 8px 14px 20px;
+  overscroll-behavior: contain;
+}
+.grid button {
+  font-size: clamp(12px, 3.4vw, 15px);
+  font-variant-numeric: tabular-nums;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 18%;
+  overflow: hidden;
+  margin-bottom: 6px;
+  border: 1px solid #ffcda737;
+  background: radial-gradient(at top left, #655263, #201827);
+  position: relative;
+}
+.grid button:nth-child(3n + 2) .tile {
+  background: linear-gradient(145deg, #4c5267, #1f1b28);
+}
+.grid button:nth-child(4n) .tile {
+  background: linear-gradient(145deg, #674643, #261723);
+}
+.grid button:nth-child(5n) .tile {
+  background: linear-gradient(145deg, #3b5350, #1d202c);
+}
+.face {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tile img,
+.tile video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tile[data-awake="true"] .face {
+  animation: jump 0.48s ease-in-out infinite alternate;
+}
+.grid button:nth-child(even) .face {
+  animation-delay: -0.34s;
+}
+@keyframes jump {
+  from {
+    transform: translateY(4%) rotate(-5deg);
+  }
+  to {
+    transform: translateY(-5%) rotate(6deg);
+  }
+}
+.gallery .wake,
+.gallery dialog button {
+  margin: 12px 16px 16px;
+  padding: 15px;
+  border-radius: 40px;
+  color: #271c23;
+  background: #ffdeb1;
+  font: 650 16px system-ui;
+}
+.gallery dialog {
+  color: #ffecd1;
+  text-align: center;
+  background: #241b24;
+  width: min(78vw, 360px);
+  padding: 16px;
+  border: 1px solid #ffcda750;
+  border-radius: 24px;
+}
+.gallery dialog::backdrop {
+  background: #09070cdc;
+}
+.gallery dialog button {
+  margin: 0;
+  width: 100%;
+}
+.gallery dialog video {
+  width: 100%;
+  max-height: 60dvh;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-awake="true"] .face {
+    animation: none;
+  }
+}

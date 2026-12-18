@@ -20,8 +20,9 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
   const slots = scene.getByRole("button");
-  await expect(slots).toHaveText(["1", "2", "3", "4", "5", "6"]);
-  for (const slot of await slots.all()) {
+  await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
+  await expect(slots.first()).toBeEnabled();
+  for (const slot of (await slots.all()).slice(1)) {
     await expect(slot).toBeDisabled();
   }
   for (const [width, height] of [
@@ -39,5 +40,19 @@ test("a short tap keeps the card, a full hold fades to black", async ({
       else expect(box.left).toBeGreaterThan(width / 2);
     }
   }
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await slots.first().tap();
+  const gallery = page.getByRole("region", { name: "Галерея воспоминаний" });
+  const wake = gallery.getByRole("button", { name: "Разбудить всех" });
+  await wake.tap();
+  await expect(
+    gallery.getByRole("button", { name: "Уложить обратно" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await gallery
+    .getByRole("button", { name: /\d{2}\.\d{2}\.\d{4}/ })
+    .first()
+    .tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть" }).tap();
+  await gallery.getByRole("button", { name: "Назад" }).tap();
+  await expect(gallery).toHaveCount(0);
 });

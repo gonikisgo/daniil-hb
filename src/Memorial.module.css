@@ -65,10 +65,7 @@
     sans-serif;
   animation: appear 0.55s 1.15s both;
 }
-.bubble:nth-child(1) {
-  left: 12%;
-  top: 16%;
-}
+
 .bubble:nth-child(2) {
   right: 9%;
   top: 22%;
@@ -116,6 +113,67 @@
   .bubble,
   .glow,
   .scene {
+    animation: none;
+  }
+}
+.sleep {
+  position: absolute;
+  left: 5%;
+  top: 10%;
+  width: 32%;
+  height: 28%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #ffebcb;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  animation: appear 0.55s 1.15s both;
+}
+.sleep svg {
+  width: min(21vw, 11dvh);
+  height: min(21vw, 11dvh);
+  filter: drop-shadow(0 3px 6px #000);
+}
+.sleep span {
+  white-space: nowrap;
+  font: 600 clamp(12px, 3.55vw, 16px) system-ui;
+  background: #1e151bea;
+  border: 1px solid #e8c2a872;
+  padding: 5px 9px;
+  border-radius: 20px;
+}
+.sleep i {
+  position: absolute;
+  left: 62%;
+  top: 3%;
+  font:
+    bold italic 21px Georgia,
+    serif;
+  transform: rotate(-18deg);
+  text-shadow: 0 2px 6px black;
+  animation: snore 2.4s infinite;
+}
+@keyframes snore {
+  0% {
+    translate: -5px 6px;
+    opacity: 0.45;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    translate: 8px -8px;
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleep,
+  .sleep i {
     animation: none;
   }
 }
