@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
+import { sections, type useNavigation } from "./navigation";
 import { Sleep } from "./Sleep";
 
-export function Memorial() {
-  const [open, setOpen] = useState(false);
+export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
+  const { page, progress, push, back, reset } = nav;
+  const open = page !== "home" && page !== "settings";
+  const visited = progress.visited.includes("sleep");
+  const settings = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (page === "settings") settings.current?.showModal();
+    else settings.current?.close();
+  }, [page]);
   return (
     <>
       <section inert={open} className={styles.scene} aria-label="На память">
@@ -22,25 +30,63 @@ export function Memorial() {
             type="button"
             aria-label="Спи спокойно"
             className={styles.sleep}
-            onClick={() => setOpen(true)}
+            aria-description={visited ? "Просмотрено" : undefined}
+            data-visited={visited}
+            onClick={() => push("sleep")}
           >
             <img src={mediaUrl("sleep/icon.jpg")} alt="" />
             <i aria-hidden="true">Zzz</i>
             <span>Спи спокойно</span>
+            {visited && <b aria-hidden="true">✓</b>}
           </button>
-          {[2, 3, 4, 5, 6].map((number) => (
-            <button
-              type="button"
-              disabled
-              key={number}
-              className={styles.bubble}
-            >
-              {number}
+          {sections.slice(1).map((id, index) => (
+            <button type="button" disabled key={id} className={styles.bubble}>
+              {index + 2}
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={styles.progress}
+          aria-label="Прогресс и настройки"
+          onClick={() => push("settings")}
+        >
+          <span>
+            ✓ {progress.visited.length}/{sections.length}
+          </span>{" "}
+          ⚙
+        </button>
+        <dialog
+          ref={settings}
+          className={styles.settings}
+          aria-label="Прогресс"
+          onCancel={(e) => {
+            e.preventDefault();
+            back();
+          }}
+        >
+          <h2>
+            Пройдено {progress.visited.length} из {sections.length}
+          </h2>
+          <p>
+            Если начать заново, все отметки и позиция в галерее сотрутся на этом
+            устройстве.
+          </p>
+          <button type="button" onClick={back}>
+            Продолжить
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("Сбросить прогресс и вернуться к открытке?"))
+                reset();
+            }}
+          >
+            Начать заново
+          </button>
+        </dialog>
       </section>
-      {open && <Sleep back={() => setOpen(false)} />}
+      {open && <Sleep nav={nav} />}
     </>
   );
 }

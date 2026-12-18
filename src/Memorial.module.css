@@ -203,3 +203,84 @@
     animation: none;
   }
 }
+.progress {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #ffe8ca;
+  cursor: pointer;
+  font: 20px system-ui;
+}
+.progress span {
+  font-size: 14px;
+}
+.sleep[data-visited="true"] span {
+  border-color: #b4d7ab;
+  background: #142319ed;
+}
+.sleep b {
+  position: absolute;
+  right: 13%;
+  top: 45%;
+  background: #c9ebbc;
+  color: #152815;
+  border: 2px solid #142319;
+  border-radius: 50%;
+  font: 700 15px / 22px system-ui;
+  width: 22px;
+}
+.settings {
+  width: min(76vw, 310px);
+  border: 1px solid #795e49;
+  border-radius: 22px;
+  background: #231c1e;
+  color: #ffeacf;
+  padding: 22px;
+  text-align: center;
+  font: 16px / 1.45 system-ui;
+}
+.settings::backdrop {
+  background: #000b;
+}
+.settings h2 {
+  margin: 0;
+  font:
+    24px Georgia,
+    serif;
+}
+.settings button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  min-height: 48px;
+  border: 1px solid #b19175;
+  border-radius: 28px;
+  color: inherit;
+  background: transparent;
+  font: 600 16px system-ui;
+  cursor: pointer;
+}
+.settings button:first-of-type {
+  background: #ffdfb6;
+  color: #241918;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sleep img {
+    animation: nod 3s ease-in-out infinite;
+  }
+  .progress span {
+    animation: nod 5s ease-in-out infinite;
+  }
+  @keyframes nod {
+    50% {
+      translate: 0 -3px;
+      rotate: 4deg;
+    }
+  }
+}

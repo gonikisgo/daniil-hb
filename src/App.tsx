@@ -2,16 +2,18 @@ import { useState } from "react";
 import styles from "./App.module.css";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
+import { useNavigation } from "./navigation";
 
 export function App() {
-  const [stage, setStage] = useState<"ready" | "holding" | "dark">("ready");
+  const nav = useNavigation();
+  const [stage, setStage] = useState<"ready" | "holding">("ready");
   function cancel() {
     setStage((current) => (current === "holding" ? "ready" : current));
   }
   return (
     <main className={styles.screen}>
-      {stage === "dark" ? (
-        <Memorial />
+      {nav.page !== "intro" ? (
+        <Memorial nav={nav} />
       ) : (
         <button
           type="button"
@@ -44,8 +46,10 @@ export function App() {
               event.target === event.currentTarget &&
               event.propertyName === "opacity" &&
               stage === "holding"
-            )
-              setStage("dark");
+            ) {
+              setStage("ready");
+              nav.push("home");
+            }
           }}
         >
           <img

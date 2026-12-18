@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+
+export const sections = [
+  "sleep",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+] as const;
+type Section = (typeof sections)[number];
+type Page = "intro" | "home" | "settings" | "sleep" | "note" | number;
+type Entry = { page: Page; run: number; depth: number };
+type Progress = {
+  run: number;
+  started: boolean;
+  last: "home" | "sleep";
+  visited: Section[];
+  scroll: number;
+};
+const key = "daniil-hb.progress.v1";
+function empty(): Progress {
+  return {
+    run: Date.now(),
+    started: false,
+    last: "home",
+    visited: [],
+    scroll: 0,
+  };
+}
+function read(): Progress {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (saved && Number.isFinite(saved.run) && Array.isArray(saved.visited)) {
+      return {
+        ...saved,
+        visited: sections.filter((id) => saved.visited.includes(id)),
+      };
+    }
+  } catch {
+    /* Private browsing may disable storage. */
+  }
+  return empty();
+}
+const progress = read();
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(progress));
+  } catch {
+    /* Keep the in-memory copy. */
+  }
+}
+export function saveScroll(top: number) {
+  progress.scroll = top;
+  save();
+}
+
+function root(): Entry {
+  return {
+    page: progress.started ? "home" : "intro",
+    run: progress.run,
+    depth: 0,
+  };
+}
+function restore(): Entry {
+  const state = history.state as Entry | null;
+  if (state?.run === progress.run) {
+    if (state.page === "home" || state.page === "sleep") {
+      progress.last = state.page;
+      save();
+    }
+    return state;
+  }
+  const entry = root();
+  history.replaceState(entry, "");
+  if (progress.started && progress.last === "sleep") {
+    entry.page = "sleep";
+    entry.depth = 1;
+    history.pushState(entry, "");
+  }
+  return entry;
+}
+
+export function useNavigation() {
+  const [entry, setEntry] = useState<Entry>(() =>
+    history.state?.run === progress.run ? history.state : root(),
+  );
+  useEffect(() => {
+    save();
+    setEntry(restore());
+    const sync = () => setEntry(restore());
+    function syncReset(event: StorageEvent) {
+      if (event.key !== key || !event.newValue) return;
+      const updated = read();
+      if (updated.run === progress.run) return;
+      Object.assign(progress, updated);
+      sync();
+    }
+    window.addEventListener("storage", syncReset);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("storage", syncReset);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+
+  function push(page: Page) {
+    if (page === "home") progress.started = true;
+    if (page === "home" || page === "sleep") progress.last = page;
+    if (page === "sleep" && !progress.visited.includes(page))
+      progress.visited.push(page);
+    save();
+    const next = { run: progress.run, page, depth: entry.depth + 1 };
+    history.pushState(next, "");
+    setEntry(next);
+  }
+  function reset() {
+    Object.assign(progress, empty());
+    save();
+    if (entry.depth) history.go(-entry.depth);
+    else setEntry(restore());
+  }
+  return {
+    page: entry.page,
+    progress,
+    push,
+    back: () => history.back(),
+    reset,
+  };
+}

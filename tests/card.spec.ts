@@ -19,7 +19,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await scene
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
-  const slots = scene.getByRole("button");
+  const slots = scene.getByRole("button", { name: /^(Спи спокойно|[2-6])$/ });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   await expect(slots.first()).toBeEnabled();
   for (const slot of (await slots.all()).slice(1)) {
@@ -62,4 +62,51 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await page.getByRole("button", { name: "Закрыть" }).tap();
   await gallery.getByRole("button", { name: "Назад" }).tap();
   await expect(gallery).toHaveCount(0);
+});
+
+test("native back, resume, progress and reset", async ({ page, context }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: /Зажми/ }).waitFor();
+  await page.mouse.move(150, 300);
+  await page.mouse.down();
+  const sleep = page.getByRole("button", { name: "Спи спокойно" });
+  await sleep.waitFor();
+  await page.mouse.up();
+  await sleep.tap();
+  await page.getByRole("button", { name: "Прочитать записку" }).tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goForward();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  const last = page.getByRole("button", { name: "29.07.2026" });
+  await last.tap();
+  await expect(page.locator("video")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(last).toBeInViewport();
+  await page.reload();
+  await expect(last).toBeInViewport();
+  const other = await context.newPage();
+  await other.goto("./");
+  await expect(
+    other.getByRole("button", { name: "29.07.2026" }),
+  ).toBeInViewport();
+
+  await page.goBack();
+  await expect(sleep).toHaveAttribute("data-visited", "true");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
+  await page.goForward();
+  const settings = page.getByRole("button", { name: "Прогресс и настройки" });
+  await expect(settings).toContainText("1/6");
+  await settings.tap();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Начать заново" }).tap();
+  await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
+  await expect(other.getByRole("button", { name: /Зажми/ })).toBeVisible();
+  await other.close();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
 });

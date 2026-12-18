@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { mediaUrl } from "./mediaUrl";
+import { saveScroll, type useNavigation } from "./navigation";
 import styles from "./Sleep.module.css";
 
 const entries = [
@@ -20,20 +21,27 @@ const entries = [
   { id: 0, date: "23.07.2026" },
   { id: 1, date: "29.07.2026" },
 ].map(({ id, date }) => ({
+  id,
   date,
   preview: `sleep/${id}.webp`,
   poster: `sleep/${id}.jpg`,
   video: `sleep/${id}.mp4`,
 }));
-type Memory = (typeof entries)[number];
-export function Sleep({ back }: { back: () => void }) {
+export function Sleep({ nav }: { nav: ReturnType<typeof useNavigation> }) {
+  const { push, page, back, progress } = nav;
   const [awake, setAwake] = useState(false);
-  const [selected, setSelected] = useState<Memory | "note" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  function show(value: Memory | "note") {
-    setSelected(value);
-    dialog.current?.showModal();
-  }
+  const grid = useRef<HTMLDivElement>(null);
+  const selected =
+    page === "note" ? "note" : entries.find((item) => item.id === page);
+  const initialScroll = useRef(progress.scroll);
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = initialScroll.current;
+  }, []);
+  useLayoutEffect(() => {
+    if (selected) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [selected]);
   return (
     <section className={styles.gallery} aria-label="Галерея воспоминаний">
       <header>
@@ -44,7 +52,7 @@ export function Sleep({ back }: { back: () => void }) {
         <button
           type="button"
           className={styles.noteButton}
-          onClick={() => show("note")}
+          onClick={() => push("note")}
           aria-label="Прочитать записку"
         >
           <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
@@ -59,9 +67,13 @@ export function Sleep({ back }: { back: () => void }) {
           </svg>
         </button>
       </header>
-      <div className={styles.grid}>
+      <div
+        ref={grid}
+        className={styles.grid}
+        onScroll={(event) => saveScroll(event.currentTarget.scrollTop)}
+      >
         {entries.map((item) => (
-          <button type="button" key={item.video} onClick={() => show(item)}>
+          <button type="button" key={item.video} onClick={() => push(item.id)}>
             <span className={styles.tile}>
               <img
                 src={mediaUrl(awake && !selected ? item.preview : item.poster)}
@@ -82,7 +94,10 @@ export function Sleep({ back }: { back: () => void }) {
       </button>
       <dialog
         ref={dialog}
-        onClose={() => setSelected(null)}
+        onCancel={(event) => {
+          event.preventDefault();
+          back();
+        }}
         className={selected === "note" ? styles.note : undefined}
         aria-label={selected === "note" ? "Записка" : "Воспоминание"}
       >
@@ -100,9 +115,8 @@ export function Sleep({ back }: { back: () => void }) {
           selected && (
             <>
               <video
-                ref={(video) => {
-                  if (video) void video.play().catch(() => {});
-                }}
+                key={selected.id}
+                ref={playVideo}
                 src={mediaUrl(selected.video)}
                 poster={mediaUrl(selected.poster)}
                 playsInline
@@ -114,10 +128,14 @@ export function Sleep({ back }: { back: () => void }) {
             </>
           )
         )}
-        <button type="button" onClick={() => dialog.current?.close()}>
+        <button type="button" onClick={back}>
           Закрыть
         </button>
       </dialog>
     </section>
   );
+}
+
+function playVideo(video: HTMLVideoElement | null) {
+  if (video) void video.play().catch(() => {});
 }

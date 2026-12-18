@@ -137,3 +137,49 @@
     }
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .noteButton svg {
+    animation: wiggle 2.7s ease-in-out infinite;
+    filter: drop-shadow(0 0 5px #ffbd693d);
+  }
+  .tile {
+    animation: breathe 5s ease-in-out infinite;
+  }
+  .grid button:nth-child(3n) .tile {
+    animation-delay: -2s;
+  }
+  .grid button:nth-child(3n + 1) .tile {
+    animation-delay: -1s;
+  }
+  .gallery .wake,
+  .gallery dialog button,
+  .gallery header button:first-child {
+    animation: pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      filter: brightness(1.17);
+      text-shadow: 0 0 10px #ffc277;
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    55%,
+    100% {
+      transform: rotate(0);
+    }
+    65%,
+    85% {
+      transform: translateY(-3px) rotate(-18deg);
+    }
+    75%,
+    95% {
+      transform: rotate(7deg);
+    }
+  }
+  @keyframes breathe {
+    50% {
+      translate: 0 -2px;
+    }
+  }
+}
