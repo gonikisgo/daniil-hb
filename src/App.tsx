@@ -2,6 +2,7 @@ import { useState } from "react";
 import styles from "./App.module.css";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
+import { SpamAds } from "./SpamAds";
 
 export function App() {
   const [stage, setStage] = useState<"ready" | "holding" | "dark">("ready");
@@ -11,7 +12,10 @@ export function App() {
   return (
     <main className={styles.screen}>
       {stage === "dark" ? (
-        <Memorial />
+        <>
+          <Memorial />
+          <SpamAds />
+        </>
       ) : (
         <button
           type="button"
