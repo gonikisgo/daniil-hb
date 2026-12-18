@@ -76,8 +76,8 @@ export function spectators(scene: T.Scene) {
     place(racer, (t - 17) * 5, -3.84 + 0.48 * Math.sin(t * 2));
     racer.rotation.z = 0.23 * Math.cos(t * 2);
     racer.rotation.y = -0.23 * Math.cos(t * 2);
-    place(drift, (t - 24) * 11, 4.96);
-    lost.rotation.z = 2.84 + 0.13 * Math.sin(t * 7);
+    // Keep the drift halfway between the course markers at 234 and 240 m.
+    place(drift, d - 237, 4.96);
     place(fan, (t - 54) * 13, -4.58);
     place(friend, (t - 54) * 13 - 1.6, -4.9);
     fan.rotation.y = -2.3;
