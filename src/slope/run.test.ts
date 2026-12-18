@@ -1,0 +1,35 @@
+import { expect, it } from "vitest";
+import { advance, createRun, duration, lanes } from "./run";
+import type { Kind } from "./world";
+
+it("runs for 90 seconds and finishes even with collisions", () => {
+  const r = createRun();
+  for (let i = 0; i < duration * 60 + 1; i++) advance(r, 1 / 60, () => {});
+  expect(r.time).toBe(90);
+  expect(r.items).toHaveLength(0);
+  expect(r.next).toBe(lanes.length);
+  expect(r.hits).toBeGreaterThan(0);
+  expect(r.speed).toBe(0);
+  expect(r.meters).toBeGreaterThan(900);
+});
+it("scores once per drink, protects and then spills half a litre", () => {
+  const r = createRun();
+  r.time = 12;
+  r.next = 12;
+  function cross(kind: Kind) {
+    r.items.push({ x: 0, z: -0.05, kind });
+    advance(r, 0.02, () => {});
+  }
+  cross("beer");
+  cross("beer");
+  cross("shot");
+  expect(r.beers).toBe(2);
+  expect(r.boost).toBeGreaterThan(0);
+  cross("pickle");
+  cross("tree");
+  expect(r.hits).toBe(0);
+  r.guard = 0;
+  cross("rock");
+  expect(r.beers).toBe(1);
+  expect(r.hits).toBe(1);
+});

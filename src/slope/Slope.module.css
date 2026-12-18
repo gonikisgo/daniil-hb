@@ -1,0 +1,241 @@
+.game {
+  position: fixed;
+  inset: 0;
+  max-width: 560px;
+  margin: auto;
+  overflow: hidden;
+  background: linear-gradient(#458fca, #c3ebff 33%, #f0fcff 54%);
+  color: white;
+  text-align: center;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  --top: max(10px, env(safe-area-inset-top));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+}
+.game canvas,
+.photo {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.photo {
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+}
+.photo[data-visible="true"] {
+  opacity: 1;
+}
+.game button {
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.game header {
+  position: absolute;
+  z-index: 5;
+  inset: var(--top) 12px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.game header button,
+.game header div,
+.hud p {
+  pointer-events: auto;
+  background: #102646df;
+  border-radius: 26px;
+  box-shadow: 0 3px 12px #17437225;
+}
+.game header button {
+  width: 44px;
+  font-size: 19px;
+}
+.game header button:first-child {
+  font:
+    36px / 1 Georgia,
+    serif;
+}
+.game header div {
+  padding: 10px 19px;
+  font-weight: 900;
+}
+.game :where(header) small {
+  font-weight: 600;
+  margin-left: 12px;
+  color: #b1e6ff;
+}
+.title {
+  position: absolute;
+  top: calc(var(--top) + 35px);
+  width: 100%;
+  pointer-events: none;
+}
+.title strong {
+  font: 900 12px system-ui;
+  letter-spacing: 2px;
+  color: #162a50;
+}
+.title h1 {
+  font: 1000 italic min(13vw, 7.2dvh) / 0.95 system-ui;
+  transform: rotate(-5deg);
+  margin: 10px 0;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: -0.05em;
+  text-shadow:
+    0 4px #172956,
+    0 6px #172956,
+    0 8px 18px #20468280;
+}
+.start {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, #112441de 36%, #102445);
+  padding: 5dvh 12px var(--bottom);
+  font-size: clamp(13px, 1.95dvh, 16px);
+}
+.start p {
+  margin: 0 auto 1.6dvh;
+  line-height: 1.45;
+}
+.start small {
+  display: block;
+  margin-top: 1.5dvh;
+  color: #c1def8;
+}
+.game .cta {
+  display: block;
+  margin: auto;
+  background: #ff8224;
+  color: #171831;
+  font: 900 italic 19px system-ui;
+  border-radius: 18px;
+  padding: 12px 25px;
+  min-width: 72%;
+  box-shadow: 0 4px #bb4615;
+}
+.cta:active {
+  translate: 0 3px;
+}
+.hud,
+.steer,
+.white {
+  position: absolute;
+  pointer-events: none;
+}
+.hud {
+  inset: calc(var(--top) + 49px) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-shadow: 0 1px 5px #0e345e;
+}
+.hud progress {
+  appearance: none;
+  display: block;
+  width: 60%;
+  height: 6px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #1a3766;
+}
+.hud progress::-webkit-progress-bar {
+  background: #1a3766;
+}
+.hud progress::-webkit-progress-value {
+  background: #ff9329;
+}
+.hud p {
+  pointer-events: none;
+  max-width: 80%;
+  padding: 10px 15px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+.steer {
+  left: 10%;
+  width: 80%;
+  bottom: calc(var(--bottom) + 18px);
+  color: #16345a;
+  font: 800 12px system-ui;
+  letter-spacing: 2px;
+  padding: 12px 0;
+  border-bottom: 3px solid #22496566;
+}
+.steer i {
+  position: absolute;
+  bottom: -6px;
+  background: #ff7518;
+  width: 21%;
+  height: 9px;
+  border-radius: 5px;
+  translate: -50%;
+}
+.end,
+.pause,
+.white {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
+.white {
+  animation: impact 0.38s both;
+  background: white;
+  color: #1c3659;
+  font-size: 22px;
+}
+@keyframes impact {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.pause {
+  background: #11284ad9;
+  padding: 30px;
+}
+.end {
+  align-content: end;
+  padding: 0 15px var(--bottom);
+  background: linear-gradient(transparent 50%, #13244577);
+}
+.alert {
+  width: 100%;
+  padding: 18px 6px 5px;
+  background: #11182fed;
+  border-radius: 26px;
+  box-sizing: border-box;
+}
+.alert h2 {
+  margin: 0;
+  font-size: clamp(17px, 5vw, 22px);
+}
+.alert p {
+  font-size: 14px;
+  font-weight: 400;
+  margin: 8px auto 16px;
+}
+.game .retry {
+  margin-top: 5px;
+  color: #cfeaff;
+}
