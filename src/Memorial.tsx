@@ -1,7 +1,7 @@
 import { useState } from "react";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
-import { Sleep, Sleeper } from "./Sleep";
+import { Sleep } from "./Sleep";
 
 export function Memorial() {
   const [open, setOpen] = useState(false);
@@ -24,7 +24,7 @@ export function Memorial() {
             className={styles.sleep}
             onClick={() => setOpen(true)}
           >
-            <Sleeper />
+            <img src={mediaUrl("sleep/icon.jpg")} alt="" />
             <i aria-hidden="true">Zzz</i>
             <span>Спи спокойно</span>
           </button>

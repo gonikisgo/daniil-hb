@@ -134,7 +134,33 @@
   cursor: pointer;
   animation: appear 0.55s 1.15s both;
 }
-.sleep svg {
+.sleep img {
+  clip-path: polygon(
+    15% 39%,
+    21% 31%,
+    28% 22%,
+    29% 18%,
+    41% 11%,
+    54% 13%,
+    62% 12%,
+    74% 21%,
+    80% 36%,
+    76% 43%,
+    73% 59%,
+    77% 64%,
+    73% 75%,
+    67% 77%,
+    68% 82%,
+    60% 88%,
+    52% 90%,
+    44% 88%,
+    35% 81%,
+    34% 78%,
+    25% 76%,
+    20% 67%,
+    24% 50%
+  );
+  transform: scale(1.15) rotate(-10deg);
   width: min(21vw, 11dvh);
   height: min(21vw, 11dvh);
   filter: drop-shadow(0 3px 6px #000);

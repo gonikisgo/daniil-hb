@@ -42,8 +42,15 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   }
   await slots.first().tap();
   const gallery = page.getByRole("region", { name: "Галерея воспоминаний" });
+  await gallery.getByRole("button", { name: "Прочитать записку" }).tap();
+  await expect(page.getByRole("dialog", { name: "Записка" })).toContainText(
+    "90%",
+  );
+  await page.getByRole("button", { name: "Закрыть" }).tap();
+  await expect(gallery.locator("img")).toHaveCount(16);
   const wake = gallery.getByRole("button", { name: "Разбудить всех" });
   await wake.tap();
+  await expect(gallery.locator("img[src$='webp']")).toHaveCount(16);
   await expect(
     gallery.getByRole("button", { name: "Уложить обратно" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -51,7 +58,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .getByRole("button", { name: /\d{2}\.\d{2}\.\d{4}/ })
     .first()
     .tap();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await page.getByRole("button", { name: "Закрыть" }).tap();
   await gallery.getByRole("button", { name: "Назад" }).tap();
   await expect(gallery).toHaveCount(0);
