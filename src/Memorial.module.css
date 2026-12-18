@@ -1,4 +1,5 @@
 .scene {
+  position: relative;
   height: 100%;
   display: grid;
   place-items: center;
@@ -33,13 +34,25 @@
   top: 78.5%;
   animation-duration: 0.83s;
 }
-.bubble,
-.close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+.menu {
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 25%;
+  margin-inline: auto;
+  width: min(100%, 480px);
+}
+.bubble {
+  position: absolute;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  width: min(16vw, 8dvh, 68px);
+  aspect-ratio: 1;
+  opacity: 1;
   color: #fff6ec;
+  -webkit-text-fill-color: currentColor;
   background: linear-gradient(165deg, #5949449c, #191416db 65%), #15101266;
   border: 1px solid #e8c2a872;
   box-shadow:
@@ -47,117 +60,34 @@
     0 5px 16px #0005;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  border-radius: 999px;
-  position: absolute;
-  min-height: 46px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.bubble {
-  gap: 7px;
   font:
-    500 clamp(14px, 4vw, 17px) system-ui,
+    500 clamp(16px, 5vw, 22px) system-ui,
     sans-serif;
-  padding: 0 clamp(12px, 4vw, 20px);
-  animation: appear 0.55s cubic-bezier(0.2, 0.8, 0.25, 1.35) both;
-  transition: scale 0.16s;
+  animation: appear 0.55s 1.15s both;
 }
-
-.bubble svg,
-.note > svg {
-  color: #ffd39e;
+.bubble:nth-child(1) {
+  left: 12%;
+  top: 16%;
 }
-.book {
+.bubble:nth-child(2) {
+  right: 9%;
+  top: 22%;
+}
+.bubble:nth-child(3) {
   left: 5%;
-  top: 10%;
-  animation-delay: 1.15s;
+  top: 45%;
 }
-.will {
-  right: 4%;
-  top: 17%;
-  animation-delay: 1.25s;
-}
-.beer {
-  left: 4%;
-  top: 54%;
-  animation-delay: 1.35s;
-}
-.ribbon {
+.bubble:nth-child(4) {
   right: 6%;
-  top: 62%;
-  animation-delay: 1.45s;
+  top: 52%;
 }
-.flowers {
-  left: 8%;
-  top: 82%;
-  animation-delay: 1.55s;
+.bubble:nth-child(5) {
+  left: 14%;
+  bottom: 10%;
 }
-.candles {
-  right: 5%;
-  top: 85%;
-  animation-delay: 1.65s;
-}
-.flowers::before,
-.candles::before {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  height: 4.5dvh;
-  width: 1px;
-  background: linear-gradient(#ffddad, #ffddad55);
-}
-.flowers::after,
-.candles::after {
-  content: "";
-  position: absolute;
-  bottom: calc(100% + 4.5dvh);
-  width: 6px;
-  height: 6px;
-  background: #fff0d6;
-  border-radius: 50%;
-  box-shadow: 0 0 9px #ffcd84;
-}
-.note {
-  width: min(76vw, 310px);
-  padding: 32px 22px 26px;
-  background: linear-gradient(160deg, #302522, #100e10 75%);
-  border: 1px solid #dbb58a69;
-  border-radius: 28px;
-  text-align: center;
-  color: #fff5e9;
-}
-.note[open] {
-  animation: appear 0.25s ease-out;
-}
-.note::backdrop {
-  background: #080608ba;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-.close {
-  right: 10px;
-  top: 10px;
-  width: 46px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.bubble:active,
-.close:active {
-  scale: 0.91;
-}
-.note h2 {
-  font:
-    normal 30px Georgia,
-    serif;
-  margin: 12px 0;
-}
-.note p {
-  font:
-    17px / 1.5 system-ui,
-    sans-serif;
-  margin: 0;
-  text-wrap: pretty;
+.bubble:nth-child(6) {
+  right: 12%;
+  bottom: 5%;
 }
 @keyframes reveal {
   from {
@@ -185,17 +115,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bubble,
   .glow,
-  .scene,
-  .note[open] {
+  .scene {
     animation: none;
   }
-}
-.flowers .target,
-.candles .target {
-  position: absolute;
-  inset: -8dvh 0 0;
-}
-.ribbon .target {
-  position: absolute;
-  inset: 0 0 -7dvh -5vw;
 }

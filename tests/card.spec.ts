@@ -19,21 +19,25 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await scene
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
-  await expect(scene.getByRole("button")).toHaveCount(6);
-  for (const name of [
-    "Некролог",
-    "Завещание",
-    "Помянуть",
-    "Лента",
-    "Гвоздики",
-    "Свечи",
-  ]) {
-    await scene.getByRole("button", { name }).tap();
-    await expect(page.getByRole("dialog", { name })).toBeVisible();
-    await page.getByRole("button", { name: "Закрыть" }).tap();
+  const slots = scene.getByRole("button");
+  await expect(slots).toHaveText(["1", "2", "3", "4", "5", "6"]);
+  for (const slot of await slots.all()) {
+    await expect(slot).toBeDisabled();
   }
-  await expect(page.locator("body")).toHaveCSS(
-    "background-color",
-    "rgb(0, 0, 0)",
-  );
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [430, 932],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const boxes = await slots.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()),
+    );
+    for (const [i, box] of boxes.entries()) {
+      expect(box.bottom).toBeLessThanOrEqual(height * 0.75);
+      if (i % 2 === 0) expect(box.right).toBeLessThan(width / 2);
+      else expect(box.left).toBeGreaterThan(width / 2);
+    }
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
