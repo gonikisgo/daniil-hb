@@ -1,9 +1,9 @@
 name: Check and deploy Pages
 on:
   push:
-    branches: [main, setup/frontend]
+    branches: [main]
   pull_request:
-    branches: [main, setup/frontend]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

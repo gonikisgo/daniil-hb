@@ -9,8 +9,6 @@
 ```sh
 git clone https://github.com/gonikisgo/daniil-hb.git
 cd daniil-hb
-# До слияния окружения в main выполни следующую команду
-git switch setup/frontend
 npm install --global pnpm@10.34.10
 pnpm install --frozen-lockfile
 pnpm dev
@@ -21,14 +19,13 @@ pnpm dev
 
 ## Совместная работа
 
-До слияния окружения создаём ветки от setup/frontend, затем от main. Перед началом задачи переключись на базовую ветку.
+Работаем вдвоём прямо в main. Перед началом работы забери последние изменения.
 
 ```sh
 git pull --ff-only
-git switch -c feature/intro
 ```
 
-После правок запусти `pnpm format` и `pnpm check`. Проверь список файлов через `git status`, добавь нужные через `git add`, сделай коммит и отправь ветку через `git push -u origin HEAD`. Открой pull request в базовую ветку. Без доступа на запись используй fork.
+После правок запусти `pnpm format` и `pnpm check`. Проверь список файлов через `git status`, добавь нужные через `git add`, сделай коммит, выполни `git pull --rebase origin main` и затем `git push origin main`. При конфликтах согласуй правки с напарником. Для отправки нужен доступ на запись.
 
 После обновления зависимостей коммить package.json вместе с pnpm-lock.yaml. После получения чужих изменений повтори `pnpm install --frozen-lockfile`.
 
@@ -45,4 +42,4 @@ git switch -c feature/intro
 - Подготовленные файлы клади в public/images, public/videos и public/audio. Используй `mediaUrl("images/photo.webp")` из src/mediaUrl.ts для учёта пути проекта.
 - Оригиналы храни в игнорируемой папке media-originals. Sharp установлен для обработки изображений. FFmpeg для подготовки видео устанавливается отдельно и для запуска сайта не требуется.
 - Репозиторий и сайт публичные. Не добавляй приватные материалы и секреты. noindex не ограничивает доступ.
-- GitHub Actions проверяет pull request. После успешных проверок на main публикуется только dist на [GitHub Pages](https://gonikisgo.github.io/daniil-hb/). В Settings → Pages источником должен быть GitHub Actions.
+- Каждый push в main запускает GitHub Actions. После успешных проверок на main публикуется только dist на [GitHub Pages](https://gonikisgo.github.io/daniil-hb/). В Settings → Pages источником должен быть GitHub Actions.
