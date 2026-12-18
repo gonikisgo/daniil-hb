@@ -163,6 +163,9 @@
   pointer-events: none;
 }
 .room .plate {
+  display: grid;
+  place-items: center;
+  user-select: none;
   position: absolute;
   top: 65.7%;
   left: 22%;
@@ -218,10 +221,10 @@
     11% 90%
   );
 }
-.lever::after {
-  content: "";
+.lever span {
+  transition: top 0.32s ease-out;
   position: absolute;
-  inset: 13% 38% 0 37%;
+  inset: auto 38% 0 37%;
   background: linear-gradient(
     90deg,
     #170d08,
@@ -260,7 +263,6 @@
 }
 .prize[data-active="true"] {
   visibility: visible;
-  pointer-events: auto;
 }
 .prize video {
   display: block;
@@ -389,4 +391,15 @@
   .drum {
     transition: none;
   }
+}
+.room .dismiss {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.prize video,
+.prize button {
+  pointer-events: auto;
 }

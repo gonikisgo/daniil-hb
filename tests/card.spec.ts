@@ -62,7 +62,8 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .first()
     .tap();
   await expect(page.getByRole("dialog").locator("video")).toBeVisible();
-  await page.getByRole("button", { name: "Закрыть" }).tap();
+  await expect(page.locator("video[controls]")).toHaveCount(0);
+  await page.touchscreen.tap(22, 140);
   await gallery.getByRole("button", { name: "Назад" }).tap();
   await expect(gallery).toHaveCount(0);
 });
@@ -127,34 +128,46 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   if (!box) throw Error("Missing lever");
   const x = box.x + box.width / 2,
     y = box.y + box.height * 0.15;
+  await page.getByText("Потяни за рычаг", { exact: true }).tap();
+  await expect(lever).toBeEnabled();
+  await lever.tap();
+  await expect(lever).toBeEnabled();
   for (const factor of [0.18, 0.75]) {
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x, y + box.height * factor, { steps: 8 });
+    if (factor > 0.5)
+      await expect
+        .poll(async () => (await lever.locator("span").boundingBox())?.y)
+        .toBeGreaterThan(box.y + box.height * 0.65);
     await page.mouse.up();
     if (factor < 0.2) await expect(lever).toBeEnabled();
   }
   await expect(lever).toBeDisabled();
   await expect(lever).toBeEnabled();
   await page.reload();
-  const spin = page.getByRole("button", { name: "Крутить" });
-  await spin.tap();
-  await expect(spin).toBeDisabled();
-  await expect(spin).toBeEnabled();
-  await spin.tap();
+  const spin = async () => {
+    await lever.waitFor();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + box.height * 0.75, { steps: 8 });
+    await page.mouse.up();
+  };
+  await spin();
+  await expect(lever).toBeDisabled();
+  await expect(lever).toBeEnabled();
+  await spin();
   await expect(page.getByText("ДЖЕКПОТ", { exact: true })).toBeVisible({
     timeout: 6500,
   });
-  await expect(
-    page.getByRole("button", { name: "Испытать удачу ещё раз" }),
-  ).toBeVisible();
   await expect(page.locator("video")).toBeVisible();
-  await page.getByRole("button", { name: "Испытать удачу ещё раз" }).tap();
+  await expect(page.getByText("Испытать удачу ещё раз")).toHaveCount(0);
+  await page.touchscreen.tap(20, 144);
   await expect(
     page.getByRole("img", { name: "Три одинаковые головы" }),
   ).toBeVisible();
-  await spin.tap();
-  await expect(spin).toBeDisabled();
+  await spin();
+  await expect(lever).toBeDisabled();
   await page.goBack();
   await expect(slot).toHaveAttribute("data-visited", "true");
 });

@@ -98,7 +98,7 @@ export function Sleep({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           event.preventDefault();
           back();
         }}
-        className={selected === "note" ? styles.note : undefined}
+        className={selected === "note" ? styles.note : styles.clip}
         aria-label={selected === "note" ? "Записка" : "Воспоминание"}
       >
         {selected === "note" ? (
@@ -114,23 +114,45 @@ export function Sleep({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         ) : (
           selected && (
             <>
-              <video
-                key={selected.id}
-                ref={playVideo}
-                src={mediaUrl(selected.video)}
-                poster={mediaUrl(selected.poster)}
-                playsInline
-                controls
+              <button
+                type="button"
+                className={styles.dismiss}
+                aria-label="Закрыть кружок"
+                onClick={back}
+              />
+              <button
+                type="button"
+                style={{
+                  backgroundImage: `url(${mediaUrl(selected.poster)})`,
+                  backgroundSize: "cover",
+                }}
+                className={styles.play}
+                aria-label="Воспроизвести или приостановить"
+                onClick={(event) => {
+                  const video = event.currentTarget.querySelector("video");
+                  if (!video) return;
+                  if (video.paused) playVideo(video);
+                  else video.pause();
+                }}
               >
-                <track kind="captions" />
-              </video>
-              <p>{selected.date}</p>
+                <video
+                  key={selected.id}
+                  ref={playVideo}
+                  src={mediaUrl(selected.video)}
+                  poster={mediaUrl(selected.poster)}
+                  playsInline
+                >
+                  <track kind="captions" />
+                </video>
+              </button>
             </>
           )
         )}
-        <button type="button" onClick={back}>
-          Закрыть
-        </button>
+        {selected === "note" && (
+          <button type="button" onClick={back}>
+            Закрыть
+          </button>
+        )}
       </dialog>
     </section>
   );

@@ -173,15 +173,7 @@ export function Slot({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                 />
               ))}{" "}
             </div>
-            <button
-              type="button"
-              className={s.plate}
-              aria-label="Крутить"
-              disabled={busy}
-              onClick={spin}
-            >
-              Потяни за рычаг
-            </button>
+            <div className={s.plate}>Потяни за рычаг</div>
             <button
               type="button"
               aria-label="Потянуть рычаг"
@@ -197,18 +189,24 @@ export function Slot({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                 if (start.current === null || !e.isPrimary) return;
                 const delta = e.clientY - start.current;
                 release();
-                if (
-                  delta > e.currentTarget.clientHeight * 0.53 ||
-                  Math.abs(delta) < 5
-                )
-                  spin();
+                if (delta > e.currentTarget.clientHeight * 0.53) spin();
               }}
               onPointerCancel={release}
               onLostPointerCapture={release}
-              onClick={(e) => {
-                if (e.detail === 0) spin();
+              onKeyDown={(e) => {
+                if (!e.repeat && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  spin();
+                }
               }}
             >
+              <span
+                aria-hidden="true"
+                style={{
+                  top: `${13 + pull * 62}%`,
+                  transition: pull ? "none" : undefined,
+                }}
+              />
               <i
                 style={{
                   top: `${pull * 62}%`,
@@ -220,6 +218,14 @@ export function Slot({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         </div>
       )}
       {phase === "jackpot" && <Jackpot />}
+      {prize && (
+        <button
+          type="button"
+          className={s.dismiss}
+          aria-label="Закрыть кружок"
+          onClick={nav.back}
+        />
+      )}
       <div className={s.prize} aria-hidden={!prize} data-active={prize}>
         <video
           ref={video}
@@ -247,9 +253,6 @@ export function Slot({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             <p>Это к деньгам!</p>
           </div>
         )}
-        <button type="button" onClick={nav.back}>
-          Испытать удачу ещё раз
-        </button>
       </div>
     </section>
   );
