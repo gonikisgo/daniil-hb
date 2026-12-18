@@ -5,15 +5,6 @@ export const lanes = [
   0, -2, 2, 0, 3, -3, -1, 2, -3, 1, 0, 3, -2, 2, -1, 3, 0, -2, 2, 0, -3, 1, 3,
   0, -2, 1, 0, 3, -1, 0,
 ];
-export const names = [
-  "На спорте",
-  "За компанию",
-  "Хорошо пошло",
-  "Я вообще трезвый",
-  "Да я профессионал",
-  "Смотри, как умею",
-  "Связь со спутником потеряна",
-];
 export type Item = { kind: Kind; z: number; x: number };
 export function createRun() {
   return {
@@ -86,32 +77,21 @@ export function advance(r: Run, dt: number, event: (kind: Kind) => void) {
       r.message = "+0,5 л";
     } else if (kind === "shot") {
       r.boost = 3;
-      r.message = "Шот! Ускорение";
+      r.message = "⚡";
     } else if (kind === "pickle") {
       r.guard = 7;
-      r.message = "Огуречная броня";
+      r.message = "🛡️";
     } else if (r.guard > 0) {
-      r.message = "Огурец спас!";
+      r.message = "🛡️";
     } else {
       r.hits++;
       r.impact = 0.65;
-      r.message = r.beers ? "Расплескал 0,5 л" : "Осторожно!";
+      r.message = r.beers ? "−0,5 л" : "💥";
       r.beers = Math.max(0, r.beers - 1);
     }
     event(kind);
   }
   r.items = r.items.filter((item) => item.z < 7);
-}
-export function prompt(r: Run) {
-  const t = r.time;
-  if (t < 4) return "Веди пальцем влево и вправо";
-  if (t > 49 && t < 54) return "Бар  •  Даня, смена через 10 минут!";
-  if (t > 33 && t < 36.5) return "Кто заказал доставку на склон?!";
-  if (t > 79 && t < 83) return "До бара 50 метров!";
-  if (t >= 83 && t < 85.3) return "360°  •  СТИЛЬ 10/10";
-  if (t >= 85.3 && t < 87) return "А доска где?";
-  if (t > 12 && t < 15) return "Объезжай камни и ёлки";
-  return t < r.until ? r.message : "";
 }
 export const liters = (beers: number) =>
   `${(beers / 2).toLocaleString("ru-RU")} л`;
