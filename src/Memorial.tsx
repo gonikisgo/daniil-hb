@@ -3,6 +3,7 @@ import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
 import { Sleep } from "./Sleep";
+import { Slot, SlotIcon } from "./Slot";
 
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
@@ -39,9 +40,20 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             <span>Спи спокойно</span>
             {visited && <b aria-hidden="true">✓</b>}
           </button>
-          {sections.slice(1).map((id, index) => (
+          <button
+            type="button"
+            className={`${styles.sleep} ${styles.casino}`}
+            aria-label="Джекпот"
+            data-visited={progress.visited.includes("slot")}
+            onClick={() => push("slot")}
+          >
+            <SlotIcon />
+            <span>Джекпот</span>
+            {progress.visited.includes("slot") && <b aria-hidden="true">✓</b>}
+          </button>
+          {sections.slice(2).map((id, index) => (
             <button type="button" disabled key={id} className={styles.bubble}>
-              {index + 2}
+              {index + 3}
             </button>
           ))}
         </div>
@@ -86,7 +98,11 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
         </dialog>
       </section>
-      {open && <Sleep nav={nav} />}
+      {page === "slot" || page === "prize" ? (
+        <Slot nav={nav} />
+      ) : (
+        open && <Sleep nav={nav} />
+      )}
     </>
   );
 }

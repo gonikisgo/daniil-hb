@@ -19,10 +19,13 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await scene
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
-  const slots = scene.getByRole("button", { name: /^(Спи спокойно|[2-6])$/ });
+  const slots = scene.getByRole("button", {
+    name: /^(Спи спокойно|Джекпот|[3-6])$/,
+  });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   await expect(slots.first()).toBeEnabled();
-  for (const slot of (await slots.all()).slice(1)) {
+  await expect(slots.nth(1)).toBeEnabled();
+  for (const slot of (await slots.all()).slice(2)) {
     await expect(slot).toBeDisabled();
   }
   for (const [width, height] of [
@@ -109,4 +112,41 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await other.close();
   await page.reload();
   await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
+});
+test("lever, saved spins and third-spin prize", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: /Зажми/ }).waitFor();
+  await page.mouse.move(150, 300);
+  await page.mouse.down();
+  const slot = page.getByRole("button", { name: "Джекпот" });
+  await slot.waitFor();
+  await page.mouse.up();
+  await slot.tap();
+  const lever = page.getByRole("button", { name: "Потянуть рычаг" });
+  const box = await lever.boundingBox();
+  if (!box) throw Error("Missing lever");
+  const x = box.x + box.width / 2,
+    y = box.y + box.height * 0.15;
+  for (const factor of [0.18, 0.75]) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + box.height * factor, { steps: 8 });
+    await page.mouse.up();
+    if (factor < 0.2) await expect(page.getByText("0 / 3")).toBeVisible();
+  }
+  await expect(page.getByText("Мимо. Ещё раз?")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("1 / 3")).toBeVisible();
+  const spin = page.getByRole("button", { name: "Крутить" });
+  await spin.tap();
+  await expect(page.getByText("Да блин, почти!")).toBeVisible();
+  await spin.tap();
+  await expect(page.getByRole("img", { name: "7 7 7" })).toBeVisible();
+  await page.getByRole("button", { name: "Забрать деньги" }).tap();
+  await expect(page.getByText("Это к деньгам!")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Сыграть ещё раз" }).tap();
+  await expect(page.getByText("0 / 3")).toBeVisible();
+  await page.goBack();
+  await expect(slot).toHaveAttribute("data-visited", "true");
 });

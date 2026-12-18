@@ -66,9 +66,10 @@
   animation: appear 0.55s 1.15s both;
 }
 
-.bubble:nth-child(2) {
-  right: 9%;
-  top: 22%;
+.sleep.casino {
+  left: auto;
+  right: 3%;
+  top: 18%;
 }
 .bubble:nth-child(3) {
   left: 5%;
