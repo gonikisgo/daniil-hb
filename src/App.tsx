@@ -1,5 +1,6 @@
 import { useState } from "react";
 import styles from "./App.module.css";
+import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
 
 export function App() {
@@ -9,7 +10,9 @@ export function App() {
   }
   return (
     <main className={styles.screen}>
-      {stage !== "dark" && (
+      {stage === "dark" ? (
+        <Memorial />
+      ) : (
         <button
           type="button"
           className={styles.card}
