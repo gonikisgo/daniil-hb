@@ -116,11 +116,14 @@ export function rider() {
   for (const side of [-1, 1]) {
     p.box(0xff8505, 0.896 * side, 0.093, 0, 0.19, 0.076, 0.415, side * 0.33);
     p.ball(0xff8505, side * 0.96, 0.123, 0, 0.095, 0.037, 0.204, side * 0.3);
-    p.box(black, 0.31 * side, 0.16, 0, 0.23, 0.145, 0.43);
+
     p.box(strap, 0.31 * side, 0.216, 0.054, 0.25, 0.081, 0.083);
   }
   const board = p.mesh();
   root.add(board);
+  for (const side of [-1, 1])
+    p.box(black, 0.31 * side, 0.16, 0, 0.23, 0.145, 0.43);
+  root.add(p.mesh());
   const legs = [-1, 1].map((side) => {
     p.ball(black, 0, 0, 0, 0.151, 0.255, 0.166);
     p.tube(strap, 0, -0.12, 0, 0.155, 0.145, 0.05);
@@ -229,6 +232,7 @@ export function rider() {
     pose(run: Run, time: number, front: number, air: number) {
       const { turn, impact, stumble, drinks } = run;
       const riding = 1 - front;
+      const panic = smooth(run.time, 84.6, 85.4);
       const elapsed = run.time - run.lastSip;
       const sip = smooth(elapsed, 0, 0.47) * (1 - smooth(elapsed, 0.84, 1.35));
       const hit = Math.sin((Math.PI * impact) / 0.65);
@@ -284,6 +288,14 @@ export function rider() {
             tree * 0.7 +
             rock * 0.21,
           0.16 + rock * 0.33 - side * turn * 0.15,
+        );
+        hand.lerp(
+          target.set(
+            side * (0.76 + 0.18 * Math.cos(time * 12)),
+            0.92 + side * 0.31 * Math.sin(time * 12),
+            0.23 * Math.cos(time * 12),
+          ),
+          panic,
         );
         if (side < 0) {
           hand.lerp(target.set(-0.5, 0.87, 0.24), sip);

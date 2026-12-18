@@ -39,3 +39,17 @@ it("scores once per drink, protects and then spills half a litre", () => {
   expect(r.stumble).toBe(1);
   expect(r.hits).toBe(2);
 });
+it("slows the final jump at the apex and stops moving on impact", () => {
+  const r = createRun();
+  r.time = 83;
+  r.next = lanes.length;
+  const distances = [];
+  for (let i = 0; i < 5; i++) {
+    const before = r.meters;
+    for (let j = 0; j < 60; j++) advance(r, 1 / 60, () => {});
+    distances.push(r.meters - before);
+  }
+  expect(distances[1]).toBeLessThan(distances[0] / 2);
+  expect(distances[3]).toBeGreaterThan(distances[2] * 2);
+  expect(distances[4]).toBe(0);
+});

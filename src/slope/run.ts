@@ -47,7 +47,9 @@ export function advance(r: Run, dt: number, event: (kind: Kind) => void) {
         : t < 87
           ? 14
           : 0;
-  const dz = dt * r.speed;
+  // Stretch the apex of the last jump without changing the speedometer.
+  const phase = Math.min(1, Math.max(0, (t - 83) / 4));
+  const dz = dt * r.speed * (1 - 0.88 * Math.sin(Math.PI * phase) ** 2);
   r.meters += dz;
   if (t > 79) r.target = 0;
   const dx = r.target - r.x;

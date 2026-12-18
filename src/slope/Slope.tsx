@@ -58,19 +58,18 @@ export default function Slope({
           Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
         if (steer)
           r.target = Math.max(-3.7, Math.min(3.7, r.target + steer * dt * 6));
-        const prev = r.time;
+
         for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
           advance(r, Math.min(remaining, 1 / 60), (kind) =>
             sound.current?.event(kind),
           );
-        if (prev < 87 && r.time >= 87) sound.current?.crash();
         if (now - lastUI > 65) {
           lastUI = now;
           refresh(now);
-          sound.current?.update(r.speed, r.turn);
+          sound.current?.update(r);
         }
         if (r.time >= duration) {
-          sound.current?.update(0, 0);
+          sound.current?.pause();
           setRecord(saveBest(r.beers));
           change("result");
         }
@@ -159,7 +158,9 @@ export default function Slope({
         src={mediaUrl("slope/finish.jpg")}
       />
       <header
-        style={{ visibility: phase === "run" && landed ? "hidden" : "visible" }}
+        style={{
+          visibility: phase === "run" && r.time >= 83 ? "hidden" : "visible",
+        }}
       >
         <button type="button" aria-label="Назад" onClick={back}>
           ‹
@@ -185,7 +186,10 @@ export default function Slope({
             type="button"
             aria-label={mute ? "Включить звук" : "Выключить звук"}
             onClick={() => {
-              if (!mute) sound.current?.pause();
+              if (!mute) {
+                sound.current?.dispose();
+                sound.current = null;
+              }
               setMute(!mute);
             }}
           >
@@ -218,7 +222,7 @@ export default function Slope({
       )}
       {phase === "run" && (
         <>
-          <div className={s.hud} style={{ opacity: landed ? 0 : 1 }}>
+          <div className={s.hud} style={{ opacity: r.time >= 83 ? 0 : 1 }}>
             <progress value={r.time} max={duration} />
           </div>
           {r.time < r.until && (

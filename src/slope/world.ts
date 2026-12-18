@@ -3,6 +3,7 @@ import { bend, course, height } from "./course";
 import { Part, prop, rider } from "./model";
 import type { Run } from "./run";
 import { sky } from "./sky";
+import { spectators } from "./spectators";
 
 function sign(text: string, color: string) {
   const canvas = document.createElement("canvas");
@@ -48,6 +49,24 @@ export function world(canvas: HTMLCanvasElement) {
   scene.add(light, new T.HemisphereLight(0xf0faff, 0xb9cbe7, 1.71));
   const player = rider();
   scene.add(player.root);
+  const crowd = spectators(scene);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const echo = new T.Group();
+  scene.add(echo);
+  const haze = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    color: 0x9acaee,
+  });
+  const copies: { part: T.Mesh; copy: T.Mesh }[] = [];
+  player.root.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return;
+    const copy = new T.Mesh(part.geometry, haze);
+    copy.matrixAutoUpdate = false;
+    echo.add(copy);
+    copies.push({ part, copy });
+  });
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -174,6 +193,11 @@ export function world(canvas: HTMLCanvasElement) {
   const dayFog = fog.color.clone(),
     sunsetFog = new T.Color(0xffcfba);
   const sunsetLight = new T.Color(0xffa476);
+  const release = new T.Euler(0.24, 0.75, 0.28),
+    offsetRotation = new T.Quaternion();
+  const focus = new T.Vector3(),
+    offset = new T.Vector3(),
+    inverse = new T.Quaternion();
   let lastZ = 0,
     follow = 0,
     zoom = 0,
@@ -185,24 +209,50 @@ export function world(canvas: HTMLCanvasElement) {
     const front = waiting ? 1 : 1 - T.MathUtils.smoothstep(t, 0, 3.8);
     const smallJump = T.MathUtils.clamp((t - 44) / 1.4, 0, 1);
     const hop = 4 * smallJump * (1 - smallJump);
-    const jump = T.MathUtils.clamp((t - 83) / 4, 0, 1);
+    const smooth = T.MathUtils.smoothstep;
+    const phase = T.MathUtils.clamp((t - 83) / 4, 0, 1);
+    const jump =
+      phase + (0.44 * Math.sin(2 * Math.PI * phase)) / (2 * Math.PI * 0.56);
     const landing = 4 * jump * (1 - jump);
     const air =
       hop * 1.1 +
       (t > 43.5 && t < 44 ? (t - 43.5) * 1.5 : 0) +
       (t >= 44 ? 0.75 * (1 - smallJump) : 0) +
-      landing * 3.1 +
+      landing * 4.25 +
       (t > 82.4 && t < 83 ? (t - 82.4) * 2.5 : 0) +
       (t >= 83 ? 1.5 * (1 - jump) : 0);
-    const twist = T.MathUtils.smoothstep(jump, 0, 1);
-    player.root.position.set(x, air, 0);
+    const orbit = smooth(t, 83, 85.3);
+    const fall = smooth(t, 85.85, 87);
+    const loose = Math.max(0, Math.min(1, (t - 84.8) / 2.2));
+    player.root.position.set(x, air + fall * 0.45, 0);
     player.pose(run, waiting ? idle : t, front, landing + hop);
-    player.root.rotation.y += twist * Math.PI * 2 + hop * 0.86;
-    player.root.rotation.x = twist * Math.PI * 2;
-    player.root.rotation.z += T.MathUtils.smoothstep(t, 86.05, 87) * 1.62;
-    const loose = T.MathUtils.smoothstep(t, 85.3, 87);
-    player.board.position.set(-loose * 1.7, -loose * 0.64, loose);
-    player.board.rotation.z = loose * 2;
+    player.root.rotation.y += hop * 0.86 - orbit * 1.52;
+    player.root.rotation.x = 0.24 * landing - fall * 1.47;
+    player.root.rotation.z += 0.28 * landing - 0.76 * fall;
+    // Once released, the board keeps its own trajectory as the rider rolls.
+    inverse.copy(player.root.quaternion).invert();
+    player.board.position
+      .set(-loose * 2.2, loose * (3.3 * loose - 1.4), loose * 3.35)
+      .applyQuaternion(inverse);
+    player.board.rotation.set(loose * 3.4, loose * 2.7, -loose * 4.6);
+    if (loose > 0)
+      player.board.quaternion
+        .premultiply(offsetRotation.setFromEuler(release))
+        .premultiply(inverse);
+    const tipsy = reduced.matches
+      ? 0
+      : smooth(run.drinks, 2, 8) * (1 - smooth(t, 79, 82));
+    haze.opacity = 0.26 * tipsy * smooth(Math.sin(t * 1.38), 0.53, 1);
+    echo.visible = haze.opacity > 0.005;
+    if (echo.visible) {
+      player.root.updateMatrixWorld();
+      echo.position.x = 0.21 * tipsy;
+      for (const { part, copy } of copies) {
+        copy.visible = part.visible;
+        copy.matrix.copy(part.matrixWorld);
+        copy.matrixWorldNeedsUpdate = true;
+      }
+    }
     shadow.position.x = x;
     shadow.rotation.x = -Math.PI / 2 - 0.065 + 0.043 * Math.cos(d / 18);
     if (waiting || air > 0.1 || d < lastZ) history.length = 0;
@@ -233,6 +283,7 @@ export function world(canvas: HTMLCanvasElement) {
     fog.color.copy(dayFog).lerp(sunsetFog, dusk);
     light.color.set(0xffefd6).lerp(sunsetLight, dusk);
     piste(d, idle, dusk);
+    crowd(d, t);
     shield.visible = guard > 0.8 || (guard > 0 && Math.sin(t * 22) > 0);
     shield.position.set(x, air + 1, 0);
     function onTrack(obj: T.Object3D, z: number, lane = 0) {
@@ -249,7 +300,7 @@ export function world(canvas: HTMLCanvasElement) {
     cargo.position.set(gondola.position.x + 5.4, 5.1, 0);
     courier.visible = t > 31 && t < 39;
     onTrack(courier, (t - 35) * 8, (t - 34) * 3);
-    ramp.visible = (t > 38 && t < 45) || (t > 77 && t < 84);
+    ramp.visible = (t > 38 && t < 45) || (t > 77 && t < 83.16);
     ramp.scale.y = t < 50 ? 0.5 : 1;
     onTrack(ramp, (t - (t < 50 ? 44 : 83)) * 12 + 3);
     for (const [i, mesh] of objects.entries()) {
@@ -307,7 +358,22 @@ export function world(canvas: HTMLCanvasElement) {
       1.88 + air * 0.75 - front * 0.44,
       -2.15 * (1 - front),
     );
-    camera.rotation.z = -turn * 0.048;
+    if (t > 83) {
+      const angle = orbit * (reduced.matches ? 0.32 : 1.55);
+      const distance = radius - 1.68 * orbit + fall * 0.75;
+      camera.position.set(
+        x + Math.sin(angle) * distance,
+        air + 4.12 - 2.92 * orbit + fall * 0.75,
+        Math.cos(angle) * distance,
+      );
+      offset
+        .set(0, 1, 0)
+        .applyQuaternion(player.root.quaternion)
+        .add(player.root.position);
+      focus.set(x, air + 1.88, -2.15).lerp(offset, smooth(t, 83, 84.36));
+      camera.lookAt(focus);
+    }
+    camera.rotateZ(-turn * 0.048 + tipsy * 0.023 * Math.sin(t * 2.33));
     renderer.render(scene, camera);
   }
   function dispose() {
