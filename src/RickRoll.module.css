@@ -1,0 +1,86 @@
+.show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  /* The ad layer is click-through; the show must take taps again. */
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px
+    calc(env(safe-area-inset-bottom) + 16px);
+  color: #fff;
+  font-family: Tahoma, Verdana, sans-serif;
+  animation: strobe 0.9s linear infinite;
+}
+.dance {
+  font-size: 120px;
+  animation: wobble-dance 0.5s ease-in-out infinite alternate;
+}
+.title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-shadow: 3px 3px 0 #000;
+}
+.line {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  text-shadow: 2px 2px 0 #000;
+}
+.fine {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  margin: 0;
+  font-size: 10px;
+  opacity: 0.85;
+}
+.skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid #171114;
+  border-radius: 50%;
+  background: #fff;
+  color: #171114;
+  font:
+    800 15px / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@keyframes strobe {
+  0%,
+  49% {
+    background: #0047e6;
+  }
+  50%,
+  100% {
+    background: #cc0000;
+  }
+}
+@keyframes wobble-dance {
+  from {
+    transform: translateX(-14px) rotate(-8deg);
+  }
+  to {
+    transform: translateX(14px) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show,
+  .dance {
+    animation: none;
+  }
+}

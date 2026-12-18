@@ -2,8 +2,8 @@ import { useState } from "react";
 import styles from "./App.module.css";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
-import { SpamAds } from "./SpamAds";
 import { useNavigation } from "./navigation";
+import { SpamAds } from "./SpamAds";
 
 export function App() {
   const nav = useNavigation();

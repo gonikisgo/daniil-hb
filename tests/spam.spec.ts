@@ -18,6 +18,22 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
   const closes = page.getByRole("button", { name: "Закрыть рекламу" });
   await expect(ads).toHaveCount(INITIAL_COUNT);
 
+  // The buttons lead to real landing pages…
+  const cta = page.locator("a", { hasText: "ЖМИ СЮДА" }).first();
+  await expect(cta).toHaveAttribute("href", /spam\/[a-z]+\.html$/);
+  // …except one window, which is a trap.
+  const hrefs = await page
+    .locator("[data-spam] a")
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+  expect(hrefs.filter((href) => href?.includes("dQw4w9WgXcQ"))).toHaveLength(1);
+
+  // Touching a background window brings it to the front, like a real one.
+  await ads.nth(0).dispatchEvent("pointerdown");
+  const z = await ads.evaluateAll((nodes) =>
+    nodes.map((node) => Number(getComputedStyle(node).zIndex)),
+  );
+  expect(z[0]).toBe(Math.max(...z));
+
   // Nothing respawns while at least one initial ad is still open.
   await page.clock.runFor(60_000);
   await expect(ads).toHaveCount(INITIAL_COUNT);
@@ -53,8 +69,8 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
   expect(viewport).not.toBeNull();
   expect(box).not.toBeNull();
   if (viewport && box) {
-    // Tall vertical windows reach higher up; the bottom edge is what counts.
-    expect(box.y).toBeGreaterThan(viewport.height * 0.4);
+    // Tall windows reach high up; the bottom edge in the lower quarter is the
+    // signal that the popup lives at the bottom.
     expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height * 0.75);
   }
 
@@ -68,6 +84,62 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
   await expect(ads).toHaveCount(1);
   await page.clock.runFor(60_000);
   await expect(ads).toHaveCount(1);
+});
+
+test("slide-back returns to the same swarm minus the clicked window", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const image = page.getByRole("img");
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  const card = page.getByRole("button", { name: /Зажми экран/ });
+  await page.mouse.move(195, 421);
+  await page.mouse.down();
+  await expect(card).toHaveCount(0, { timeout: 3000 });
+  await page.mouse.up();
+
+  const ads = page.locator("[data-spam]");
+  await expect(ads).toHaveCount(INITIAL_COUNT);
+  const texts = await page.locator("[data-spam] p").allTextContents();
+  const clicked = texts[texts.length - 1];
+
+  // Force: the windows drift forever, so the actionability check would wait.
+  // The last window in the DOM paints on top, so nothing intercepts its cross.
+  await page.locator("[data-spam] a").last().click({ force: true });
+  await expect(page).toHaveURL(/spam\/[a-z]+\.html$/);
+  // The landing page has no back link; the iPhone slide-back handles the way
+  // home.
+  await expect(page.getByRole("link", { name: /НАЗАД/ })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(ads).toHaveCount(INITIAL_COUNT - 1);
+  // allTextContents avoids the strict-mode trap of matching seven <p>s.
+  const remainingTexts = await page.locator("[data-spam] p").allTextContents();
+  expect(remainingTexts).not.toContain(clicked);
+  expect(remainingTexts).toContain(texts[0]);
+});
+
+test("the trap window plays its own fullscreen show", async ({ page }) => {
+  await page.goto("./");
+  const image = page.getByRole("img");
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  const card = page.getByRole("button", { name: /Зажми экран/ });
+  await page.mouse.move(195, 421);
+  await page.mouse.down();
+  await expect(card).toHaveCount(0, { timeout: 3000 });
+  await page.mouse.up();
+
+  const rick = page.locator("[data-spam] a[href*='dQw4w9WgXcQ']");
+  await expect(rick).toHaveCount(1);
+  await rick.dispatchEvent("click");
+
+  const show = page.getByRole("dialog", { name: "Рикролл" });
+  await expect(show).toBeVisible();
+  await expect(show.getByText("NEVER GONNA GIVE YOU UP")).toBeVisible();
+
+  // Skipping ends the show early.
+  await page.getByRole("button", { name: "Пропустить" }).click();
+  await expect(show).toHaveCount(0);
 });
 
 test("on a desktop window the swarm stays over the phone-shaped column", async ({

@@ -1,12 +1,27 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-// The spam swarm pops in over the home page; clear it before touching home
-// controls so the two features do not fight over taps.
+// The spam swarm pops in over the home page; clear the initial windows before
+// touching home controls so the two features do not fight over taps. The
+// bottom popup stays: it lives in the lower quarter, away from the buttons.
 async function clearSpam(page: Page) {
-  const closes = page.getByRole("button", { name: "Закрыть рекламу" });
-  await closes.first().waitFor({ timeout: 8_000 });
-  for (let guard = 0; guard < 30 && (await closes.count()) > 0; guard++) {
-    await closes.last().dispatchEvent("click");
+  const initials = page.locator("[data-kind='initial']");
+  await initials.first().getByRole("button", { name: "Закрыть рекламу" });
+  for (let i = 0; i < 8 && (await initials.count()) > 0; i++) {
+    const before = await initials.count();
+    const cross = initials
+      .first()
+      .getByRole("button", { name: "Закрыть рекламу" });
+    for (let click = 0; click < 3; click++) {
+      await cross.dispatchEvent("click");
+      try {
+        await expect
+          .poll(async () => await initials.count(), { timeout: 1_000 })
+          .toBe(before - 1);
+        break;
+      } catch {
+        // this click dodged; click again
+      }
+    }
   }
 }
 

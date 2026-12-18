@@ -4,6 +4,7 @@ import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
 import { Sleep } from "./Sleep";
 import { Slot, SlotIcon } from "./Slot";
+import { play } from "./sounds";
 
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
@@ -33,7 +34,10 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             className={styles.sleep}
             aria-description={visited ? "Просмотрено" : undefined}
             data-visited={visited}
-            onClick={() => push("sleep")}
+            onClick={() => {
+              play("click");
+              push("sleep");
+            }}
           >
             <img src={mediaUrl("sleep/icon.jpg")} alt="" />
             <i aria-hidden="true">Zzz</i>
@@ -45,7 +49,10 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             className={`${styles.sleep} ${styles.casino}`}
             aria-label="Сорвать куш"
             data-visited={progress.visited.includes("slot")}
-            onClick={() => push("slot")}
+            onClick={() => {
+              play("click");
+              push("slot");
+            }}
           >
             <SlotIcon />
             <span>Сорвать куш</span>
