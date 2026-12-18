@@ -43,12 +43,12 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           <button
             type="button"
             className={`${styles.sleep} ${styles.casino}`}
-            aria-label="Джекпот"
+            aria-label="Сорвать куш"
             data-visited={progress.visited.includes("slot")}
             onClick={() => push("slot")}
           >
             <SlotIcon />
-            <span>Джекпот</span>
+            <span>Сорвать куш</span>
             {progress.visited.includes("slot") && <b aria-hidden="true">✓</b>}
           </button>
           {sections.slice(2).map((id, index) => (

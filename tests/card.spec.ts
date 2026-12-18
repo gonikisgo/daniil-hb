@@ -20,7 +20,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
   const slots = scene.getByRole("button", {
-    name: /^(Спи спокойно|Джекпот|[3-6])$/,
+    name: /^(Спи спокойно|Сорвать куш|[3-6])$/,
   });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   await expect(slots.first()).toBeEnabled();
@@ -118,7 +118,7 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   await page.getByRole("button", { name: /Зажми/ }).waitFor();
   await page.mouse.move(150, 300);
   await page.mouse.down();
-  const slot = page.getByRole("button", { name: "Джекпот" });
+  const slot = page.getByRole("button", { name: "Сорвать куш" });
   await slot.waitFor();
   await page.mouse.up();
   await slot.tap();
@@ -132,21 +132,29 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
     await page.mouse.down();
     await page.mouse.move(x, y + box.height * factor, { steps: 8 });
     await page.mouse.up();
-    if (factor < 0.2) await expect(page.getByText("0 / 3")).toBeVisible();
+    if (factor < 0.2) await expect(lever).toBeEnabled();
   }
-  await expect(page.getByText("Мимо. Ещё раз?")).toBeVisible();
+  await expect(lever).toBeDisabled();
+  await expect(lever).toBeEnabled();
   await page.reload();
-  await expect(page.getByText("1 / 3")).toBeVisible();
   const spin = page.getByRole("button", { name: "Крутить" });
   await spin.tap();
-  await expect(page.getByText("Да блин, почти!")).toBeVisible();
+  await expect(spin).toBeDisabled();
+  await expect(spin).toBeEnabled();
   await spin.tap();
-  await expect(page.getByRole("img", { name: "7 7 7" })).toBeVisible();
-  await page.getByRole("button", { name: "Забрать деньги" }).tap();
-  await expect(page.getByText("Это к деньгам!")).toBeVisible();
-  await page.goBack();
-  await page.getByRole("button", { name: "Сыграть ещё раз" }).tap();
-  await expect(page.getByText("0 / 3")).toBeVisible();
+  await expect(page.getByText("ДЖЕКПОТ", { exact: true })).toBeVisible({
+    timeout: 6500,
+  });
+  await expect(
+    page.getByRole("button", { name: "Испытать удачу ещё раз" }),
+  ).toBeVisible();
+  await expect(page.locator("video")).toBeVisible();
+  await page.getByRole("button", { name: "Испытать удачу ещё раз" }).tap();
+  await expect(
+    page.getByRole("img", { name: "Три одинаковые головы" }),
+  ).toBeVisible();
+  await spin.tap();
+  await expect(spin).toBeDisabled();
   await page.goBack();
   await expect(slot).toHaveAttribute("data-visited", "true");
 });

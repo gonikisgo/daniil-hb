@@ -174,7 +174,7 @@
   padding: 5px 9px;
   border-radius: 20px;
 }
-.sleep i {
+.sleep > i:not(:first-child) {
   position: absolute;
   left: 62%;
   top: 3%;
@@ -200,7 +200,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sleep,
-  .sleep i {
+  .sleep > i:not(:first-child) {
     animation: none;
   }
 }

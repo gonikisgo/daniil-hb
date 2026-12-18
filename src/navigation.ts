@@ -37,7 +37,10 @@ function read(): Progress {
     if (saved && Number.isFinite(saved.run) && Array.isArray(saved.visited)) {
       return {
         ...saved,
-        round: [1, 2, 3].includes(saved.round) ? saved.round : 0,
+        round:
+          Number.isSafeInteger(saved.round) && saved.round > 0
+            ? saved.round
+            : 0,
         visited: sections.filter((id) => saved.visited.includes(id)),
       };
     }
