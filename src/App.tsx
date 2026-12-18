@@ -3,18 +3,20 @@ import styles from "./App.module.css";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
 import { SpamAds } from "./SpamAds";
+import { useNavigation } from "./navigation";
 
 export function App() {
-  const [stage, setStage] = useState<"ready" | "holding" | "dark">("ready");
+  const nav = useNavigation();
+  const [stage, setStage] = useState<"ready" | "holding">("ready");
   function cancel() {
     setStage((current) => (current === "holding" ? "ready" : current));
   }
   return (
     <main className={styles.screen}>
-      {stage === "dark" ? (
+      {nav.page !== "intro" ? (
         <>
-          <Memorial />
-          <SpamAds />
+          <Memorial nav={nav} />
+          {nav.page === "home" ? <SpamAds /> : null}
         </>
       ) : (
         <button
@@ -48,8 +50,10 @@ export function App() {
               event.target === event.currentTarget &&
               event.propertyName === "opacity" &&
               stage === "holding"
-            )
-              setStage("dark");
+            ) {
+              setStage("ready");
+              nav.push("home");
+            }
           }}
         >
           <img

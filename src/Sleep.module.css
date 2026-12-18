@@ -1,0 +1,216 @@
+.gallery {
+  position: fixed;
+  inset: 0;
+  max-width: 500px;
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at top, #352836, #100e15 65%);
+  color: #ffecd1;
+  font: 14px system-ui;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.gallery button {
+  cursor: pointer;
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+.gallery header {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  text-align: center;
+  padding: 10px;
+}
+.gallery h1 {
+  font:
+    normal clamp(22px, 6.5vw, 30px) Georgia,
+    serif;
+  margin: 0;
+}
+.gallery :where(header) button {
+  font:
+    36px / 46px Georgia,
+    serif;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 10px;
+  overflow: auto;
+  align-content: start;
+  padding: 8px 14px 20px;
+  overscroll-behavior: contain;
+}
+.grid button {
+  font-size: clamp(12px, 3.4vw, 15px);
+  font-variant-numeric: tabular-nums;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-bottom: 6px;
+  border: 1px solid #ffcda737;
+  background: radial-gradient(at top left, #655263, #201827);
+  position: relative;
+}
+.tile img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery .wake,
+.gallery .note button {
+  margin: 12px 16px 16px;
+  padding: 15px;
+  border-radius: 40px;
+  color: #271c23;
+  background: #ffdeb1;
+  font: 650 16px system-ui;
+}
+.gallery dialog {
+  color: #ffecd1;
+  text-align: center;
+  background: #241b24;
+  width: min(78vw, 360px);
+  padding: 16px;
+  border: 1px solid #ffcda750;
+  border-radius: 24px;
+}
+.gallery dialog::backdrop {
+  background: #09070cdc;
+}
+.gallery .note button {
+  margin: 0;
+  width: 100%;
+}
+.gallery .clip {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.gallery .clip[open] {
+  display: grid;
+  place-items: center;
+}
+.clip .play {
+  position: relative;
+  width: min(78vw, 60dvh, 370px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  clip-path: circle(50%);
+}
+.play video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+}
+.noteButton {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  transform: rotate(9deg);
+}
+.gallery .note {
+  color: #432b20;
+  background:
+    repeating-linear-gradient(transparent 0 27px, #9e75442e 27px 28px), #ffeac4;
+  border-radius: 3px;
+  padding: 22px;
+  box-shadow: 0 12px 50px #0009;
+}
+.note article {
+  font:
+    italic 19px / 28px Georgia,
+    serif;
+  text-align: left;
+}
+.note p {
+  margin: 0 0 14px;
+}
+.gallery .note button {
+  background: #452e25;
+  color: #fff4d8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note[open] {
+    animation: unfold 0.32s ease-out;
+  }
+  @keyframes unfold {
+    from {
+      transform: translateY(-20%) rotate(9deg) scale(0.65);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .noteButton svg {
+    animation: wiggle 2.7s ease-in-out infinite;
+    filter: drop-shadow(0 0 5px #ffbd693d);
+  }
+  .tile {
+    animation: breathe 5s ease-in-out infinite;
+  }
+  .grid button:nth-child(3n) .tile {
+    animation-delay: -2s;
+  }
+  .grid button:nth-child(3n + 1) .tile {
+    animation-delay: -1s;
+  }
+  .gallery .wake,
+  .gallery .note button,
+  .gallery header button:first-child {
+    animation: pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      filter: brightness(1.17);
+      text-shadow: 0 0 10px #ffc277;
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    55%,
+    100% {
+      transform: rotate(0);
+    }
+    65%,
+    85% {
+      transform: translateY(-3px) rotate(-18deg);
+    }
+    75%,
+    95% {
+      transform: rotate(7deg);
+    }
+  }
+  @keyframes breathe {
+    50% {
+      translate: 0 -2px;
+    }
+  }
+}
+.clip .dismiss {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
