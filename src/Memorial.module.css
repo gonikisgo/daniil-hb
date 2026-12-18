@@ -205,6 +205,7 @@
   }
 }
 .progress {
+  z-index: 41;
   position: absolute;
   top: max(6px, env(safe-area-inset-top));
   right: 12px;

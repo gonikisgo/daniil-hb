@@ -27,6 +27,16 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
   expect(hrefs.filter((href) => href?.includes("dQw4w9WgXcQ"))).toHaveLength(1);
 
+  // Even if another window's close button lies under the tap, don't close it.
+  const behind = await ads.nth(1).locator("[data-ad]").boundingBox();
+  if (!behind) throw Error("Missing close button");
+  await ads.first().dispatchEvent("pointerdown", {
+    clientX: behind.x + 10,
+    clientY: behind.y + 10,
+  });
+  await expect(ads).toHaveCount(INITIAL_COUNT);
+  await expect(ads.nth(1)).not.toHaveAttribute("data-defied", "1");
+
   // Touching a background window brings it to the front, like a real one.
   await ads.nth(0).dispatchEvent("pointerdown");
   const z = await ads.evaluateAll((nodes) =>
@@ -62,7 +72,7 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
       }
     }
   }
-  // The bottom popup joins the moment the swarm is cleared…
+  // The bottom popup has already appeared after the fourth dismissal.
   await expect(ads).toHaveCount(1);
   const viewport = page.viewportSize();
   const box = await ads.first().boundingBox();
@@ -74,13 +84,30 @@ test("spam ads float over the memorial and respawn at the bottom every 30 s", as
     expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height * 0.75);
   }
 
+  const settings = page.getByRole("button", { name: "Прогресс и настройки" });
+  const sleep = page.getByRole("button", { name: "Спи спокойно" });
+  await expect(sleep).toBeDisabled();
+  await settings.tap();
+  await page.getByRole("button", { name: "Продолжить" }).tap();
+  await expect(sleep).toBeDisabled();
+  await expect(ads).toHaveCount(1);
+
   // …closing it arms the next one for 30 s later, and nothing stacks up
   // while it stays open.
   await closes.first().dispatchEvent("click");
   await expect(ads).toHaveCount(0);
-  await page.clock.runFor(29_000);
+  await expect(sleep).toBeEnabled();
+  await page.clock.runFor(12_000);
+  await settings.tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.clock.runFor(35_000);
   await expect(ads).toHaveCount(0);
-  await page.clock.runFor(1_000);
+  await page.getByRole("button", { name: "Продолжить" }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.clock.runFor(16_000);
+  await expect(ads).toHaveCount(0);
+  await page.clock.runFor(2_500);
+  await expect(sleep).toBeDisabled();
   await expect(ads).toHaveCount(1);
   await page.clock.runFor(60_000);
   await expect(ads).toHaveCount(1);
@@ -140,6 +167,8 @@ test("the trap window plays its own fullscreen show", async ({ page }) => {
   // Skipping ends the show early.
   await page.getByRole("button", { name: "Пропустить" }).click();
   await expect(show).toHaveCount(0);
+  await expect(rick).toHaveCount(0);
+  await expect(page.locator("[data-spam]")).toHaveCount(INITIAL_COUNT - 1);
 });
 
 test("on a desktop window the swarm stays over the phone-shaped column", async ({
