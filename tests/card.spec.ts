@@ -1,4 +1,29 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+// The spam swarm pops in over the home page; clear the initial windows before
+// touching home controls so the two features do not fight over taps. The
+// bottom popup stays: it lives in the lower quarter, away from the buttons.
+async function clearSpam(page: Page) {
+  const initials = page.locator("[data-kind='initial']");
+  await initials.first().getByRole("button", { name: "Закрыть рекламу" });
+  for (let i = 0; i < 8 && (await initials.count()) > 0; i++) {
+    const before = await initials.count();
+    const cross = initials
+      .first()
+      .getByRole("button", { name: "Закрыть рекламу" });
+    for (let click = 0; click < 3; click++) {
+      await cross.dispatchEvent("click");
+      try {
+        await expect
+          .poll(async () => await initials.count(), { timeout: 1_000 })
+          .toBe(before - 1);
+        break;
+      } catch {
+        // this click dodged; click again
+      }
+    }
+  }
+}
 
 test("a short tap keeps the card, a full hold fades to black", async ({
   page,
@@ -29,6 +54,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   for (const slot of (await slots.all()).slice(3)) {
     await expect(slot).toBeDisabled();
   }
+  await clearSpam(page);
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -77,6 +103,7 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   const sleep = page.getByRole("button", { name: "Спи спокойно" });
   await sleep.waitFor();
   await page.mouse.up();
+  await clearSpam(page);
   await sleep.tap();
   await page.getByRole("button", { name: "Прочитать записку" }).tap();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -106,6 +133,7 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await page.goForward();
   const settings = page.getByRole("button", { name: "Прогресс и настройки" });
   await expect(settings).toContainText("1/6");
+  await clearSpam(page);
   await settings.tap();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Начать заново" }).tap();
@@ -123,6 +151,7 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   const slot = page.getByRole("button", { name: "Сорвать куш" });
   await slot.waitFor();
   await page.mouse.up();
+  await clearSpam(page);
   await slot.tap();
   const lever = page.getByRole("button", { name: "Потянуть рычаг" });
   const box = await lever.boundingBox();

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { play } from "./sounds";
 
 export const sections = [
   "sleep",
@@ -82,9 +83,18 @@ export function saveScroll(top: number) {
   save();
 }
 
+// A fresh URL open is a "navigate"; reloads and back/forward are not. The
+// birthday card must greet fresh opens, while resume still wins on reload.
+function freshNavigate(): boolean {
+  const [entry] = performance.getEntriesByType(
+    "navigation",
+  ) as PerformanceNavigationTiming[];
+  return entry?.type === "navigate";
+}
+
 function root(): Entry {
   return {
-    page: progress.started ? "home" : "intro",
+    page: progress.started && !freshNavigate() ? "home" : "intro",
     run: progress.run,
     depth: 0,
   };
@@ -119,8 +129,15 @@ export function useNavigation() {
   );
   useEffect(() => {
     save();
-    setEntry(restore());
-    const sync = () => setEntry(restore());
+    let depth = restore().depth;
+    setEntry(() => restore());
+    const sync = () => {
+      const next = restore();
+      // Going back — button or iPhone swipe — gets the Windows click.
+      if (next.depth < depth) play("click");
+      depth = next.depth;
+      setEntry(next);
+    };
     function syncReset(event: StorageEvent) {
       if (event.key !== key || !event.newValue) return;
       const updated = read();

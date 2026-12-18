@@ -3,6 +3,7 @@ import styles from "./App.module.css";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
 import { useNavigation } from "./navigation";
+import { SpamAds } from "./SpamAds";
 
 export function App() {
   const nav = useNavigation();
@@ -13,7 +14,10 @@ export function App() {
   return (
     <main className={styles.screen}>
       {nav.page !== "intro" ? (
-        <Memorial nav={nav} />
+        <>
+          <Memorial nav={nav} />
+          {nav.page === "home" ? <SpamAds /> : null}
+        </>
       ) : (
         <button
           type="button"

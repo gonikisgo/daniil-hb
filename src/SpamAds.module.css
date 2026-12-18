@@ -1,0 +1,242 @@
+/* The swarm lives over the phone-shaped column, not over the whole desktop
+   window; on a phone the column is the whole screen anyway. */
+.layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  width: min(100vw, 55.78dvh);
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: Tahoma, Verdana, "MS Sans Serif", system-ui, sans-serif;
+}
+.ad {
+  position: absolute;
+  pointer-events: auto;
+  filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.4));
+  animation: pop-in 0.4s ease-out both;
+}
+/* Window sizes so the swarm reads as assorted popups; the big ones cover the
+   frame, placement stays uniformly random. Real spam windows are loud and
+   large, so the floor here is high. */
+.ad[data-shape="small"] {
+  width: clamp(210px, 60vw, 280px);
+}
+.ad[data-shape="medium"] {
+  width: clamp(250px, 74vw, 330px);
+}
+.ad[data-shape="wide"] {
+  width: clamp(290px, 86vw, 390px);
+}
+.ad[data-shape="tall"] {
+  width: clamp(190px, 54vw, 240px);
+}
+.ad[data-defied="1"] {
+  animation: wobble 0.45s ease;
+}
+.ad[data-defied="2"] {
+  animation: wobble 0.5s ease;
+}
+.win {
+  border: 2px solid;
+  border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
+  background: #d4d0c8;
+  animation: drift 9s ease-in-out infinite alternate;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(#4d8fdd, #1c5eb4 60%, #14509c);
+  color: #fff;
+  padding: 3px 3px 3px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.winbtns {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.winbtn {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid;
+  border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
+  background: #d4d0c8;
+  color: #241f1a;
+  font:
+    700 9px / 1 Tahoma,
+    Verdana,
+    sans-serif;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button.winbtn {
+  cursor: pointer;
+}
+/* Pressed look, but no action — like the real thing. */
+.winbtn:active {
+  border-color: #6f6b63 #fbfaf7 #fbfaf7 #6f6b63;
+}
+.body {
+  margin: 2px;
+  background: #fff;
+  padding: 10px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border: 2px solid rgb(0 0 0 / 0.6);
+  object-fit: cover;
+}
+/* Poster copy: big, loud, and different per tone, like the reference popups. */
+.text {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+.ad[data-shape="small"] .text {
+  font-size: 17px;
+}
+/* Vertical window: big photo on top, text under it. */
+.ad[data-shape="tall"] .row {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ad[data-shape="tall"] .photo {
+  width: 100%;
+  height: 90px;
+}
+/* Muted jewel tones per ad, a step back from the opening rainbow. */
+.win[data-tone="1"] .titlebar {
+  background: linear-gradient(#37998c, #177068 60%, #10564f);
+}
+.win[data-tone="2"] .titlebar {
+  background: linear-gradient(#a5568e, #7d3066 60%, #5f224d);
+}
+.win[data-tone="3"] .titlebar {
+  background: linear-gradient(#b6873a, #8f682a 60%, #6f5120);
+}
+/* Chunky "click here" plate, like the reference's red squares. */
+.cta {
+  display: block;
+  margin-top: 8px;
+  border: 3px solid;
+  border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
+  background: #cc0000;
+  color: #fff;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  text-align: center;
+  text-decoration: none;
+  animation: blink 1.2s ease-in-out infinite;
+}
+/* Loud poster bodies, one per tone: blue condensed, yellow serif, black
+   italic, solid red — the reference popups never repeat themselves. */
+.win[data-tone="0"] .body {
+  background: #29abf2;
+  color: #fff;
+}
+.win[data-tone="1"] .body {
+  background: #d8e14b;
+  color: #7a1010;
+}
+.win[data-tone="1"] .text {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.win[data-tone="2"] .body {
+  background: #141414;
+  color: #fff;
+}
+.win[data-tone="2"] .text {
+  font-style: italic;
+}
+.win[data-tone="3"] .body {
+  background: #cc0000;
+  color: #fff;
+}
+.win[data-tone="3"] .cta {
+  background: #ffe95c;
+  color: #cc0000;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes wobble {
+  0% {
+    transform: translate(0);
+  }
+  25% {
+    transform: translate(-7px, 2px);
+  }
+  50% {
+    transform: translate(6px, -3px);
+  }
+  75% {
+    transform: translate(-4px, 1px);
+  }
+  100% {
+    transform: translate(0);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translate(-5px, -4px);
+  }
+  to {
+    transform: translate(6px, 5px);
+  }
+}
+@keyframes blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad,
+  .ad[data-defied],
+  .win,
+  .cta {
+    animation: none;
+  }
+}
