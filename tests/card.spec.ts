@@ -20,12 +20,13 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
   const slots = scene.getByRole("button", {
-    name: /^(Спи спокойно|Сорвать куш|[3-6])$/,
+    name: /^(Спи спокойно|Сорвать куш|Держи моё пиво|[4-6])$/,
   });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   await expect(slots.first()).toBeEnabled();
   await expect(slots.nth(1)).toBeEnabled();
-  for (const slot of (await slots.all()).slice(2)) {
+  await expect(slots.nth(2)).toBeEnabled();
+  for (const slot of (await slots.all()).slice(3)) {
     await expect(slot).toBeDisabled();
   }
   for (const [width, height] of [

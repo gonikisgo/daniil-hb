@@ -3,19 +3,28 @@ import { useEffect, useState } from "react";
 export const sections = [
   "sleep",
   "slot",
-  "third",
+  "slope",
   "fourth",
   "fifth",
   "sixth",
 ] as const;
 type Section = (typeof sections)[number];
 type Page =
-  "intro" | "home" | "settings" | "slot" | "prize" | "sleep" | "note" | number;
+  | "intro"
+  | "home"
+  | "settings"
+  | "slot"
+  | "slope"
+  | "prize"
+  | "sleep"
+  | "note"
+  | number;
 type Entry = { page: Page; run: number; depth: number };
 type Progress = {
   run: number;
   started: boolean;
-  last: "home" | "sleep" | "slot";
+  last: "home" | "sleep" | "slot" | "slope";
+  best: number;
   round: number;
   visited: Section[];
   scroll: number;
@@ -26,6 +35,7 @@ function empty(): Progress {
     run: Date.now(),
     started: false,
     round: 0,
+    best: 0,
     last: "home",
     visited: [],
     scroll: 0,
@@ -37,6 +47,7 @@ function read(): Progress {
     if (saved && Number.isFinite(saved.run) && Array.isArray(saved.visited)) {
       return {
         ...saved,
+        best: Number.isSafeInteger(saved.best) ? saved.best : 0,
         round:
           Number.isSafeInteger(saved.round) && saved.round > 0
             ? saved.round
@@ -56,6 +67,11 @@ function save() {
   } catch {
     /* Keep the in-memory copy. */
   }
+}
+export function saveBest(score: number) {
+  progress.best = Math.max(score, progress.best);
+  save();
+  return progress.best;
 }
 export function saveRound(round: number) {
   progress.round = round;
@@ -79,7 +95,8 @@ function restore(): Entry {
     if (
       state.page === "home" ||
       state.page === "sleep" ||
-      state.page === "slot"
+      state.page === "slot" ||
+      state.page === "slope"
     ) {
       progress.last = state.page;
       save();
@@ -121,10 +138,15 @@ export function useNavigation() {
 
   function push(page: Page) {
     if (page === "home") progress.started = true;
-    if (page === "home" || page === "sleep" || page === "slot")
+    if (
+      page === "home" ||
+      page === "sleep" ||
+      page === "slot" ||
+      page === "slope"
+    )
       progress.last = page;
     if (
-      (page === "sleep" || page === "slot") &&
+      (page === "sleep" || page === "slot" || page === "slope") &&
       !progress.visited.includes(page)
     )
       progress.visited.push(page);

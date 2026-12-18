@@ -285,3 +285,25 @@
     }
   }
 }
+.sleep.slope {
+  top: 43%;
+  left: 2%;
+}
+.sleep.slope img {
+  clip-path: none;
+  transform: none;
+  width: min(24vw, 12dvh);
+  height: min(24vw, 12dvh);
+  object-fit: contain;
+}
+.sleep.slope span {
+  font-size: clamp(11px, 3vw, 13px);
+}
+.loading {
+  position: fixed;
+  inset: 0;
+  background: #15324c;
+  color: white;
+  display: grid;
+  place-items: center;
+}

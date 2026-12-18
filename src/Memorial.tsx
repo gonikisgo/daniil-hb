@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef } from "react";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
 import { Sleep } from "./Sleep";
 import { Slot, SlotIcon } from "./Slot";
 
+const Slope = lazy(() => import("./slope/Slope"));
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
   const open = page !== "home" && page !== "settings";
@@ -51,9 +52,20 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             <span>Сорвать куш</span>
             {progress.visited.includes("slot") && <b aria-hidden="true">✓</b>}
           </button>
-          {sections.slice(2).map((id, index) => (
+          <button
+            type="button"
+            className={`${styles.sleep} ${styles.slope}`}
+            aria-label="Держи моё пиво"
+            data-visited={progress.visited.includes("slope")}
+            onClick={() => push("slope")}
+          >
+            <img src={mediaUrl("slope/icon.webp")} alt="" />
+            <span>Держи моё пиво</span>
+            {progress.visited.includes("slope") && <b aria-hidden="true">✓</b>}
+          </button>
+          {sections.slice(3).map((id, index) => (
             <button type="button" disabled key={id} className={styles.bubble}>
-              {index + 3}
+              {index + 4}
             </button>
           ))}
         </div>
@@ -98,7 +110,13 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
         </dialog>
       </section>
-      {page === "slot" || page === "prize" ? (
+      {page === "slope" ? (
+        <Suspense
+          fallback={<div className={styles.loading}>Готовим склон…</div>}
+        >
+          <Slope back={back} best={progress.best} />
+        </Suspense>
+      ) : page === "slot" || page === "prize" ? (
         <Slot nav={nav} />
       ) : (
         open && <Sleep nav={nav} />
