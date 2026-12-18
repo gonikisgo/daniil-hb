@@ -21,6 +21,7 @@ it("scores once per drink, protects and then spills half a litre", () => {
     advance(r, 0.02, () => {});
   }
   cross("beer");
+  expect(r.lastSip).toBe(r.time);
   cross("beer");
   cross("shot");
   expect(r.beers).toBe(2);
@@ -31,5 +32,10 @@ it("scores once per drink, protects and then spills half a litre", () => {
   r.guard = 0;
   cross("rock");
   expect(r.beers).toBe(1);
+  expect(r.drinks).toBe(2);
   expect(r.hits).toBe(1);
+  expect(r.stumble).toBe(-1);
+  cross("tree");
+  expect(r.stumble).toBe(1);
+  expect(r.hits).toBe(2);
 });

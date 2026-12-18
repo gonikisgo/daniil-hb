@@ -161,8 +161,8 @@
   background: #ff9329;
 }
 .feedback {
-  top: 56%;
-  left: 50%;
+  top: 55%;
+  left: 25%;
   translate: -50%;
   margin: 0;
   color: white;
@@ -197,17 +197,15 @@
   align-content: center;
 }
 .white {
-  animation: impact 0.38s both;
+  animation: impact 0.55s both;
   background: white;
-  color: #1c3659;
-  font-size: 22px;
 }
 @keyframes impact {
   from {
-    opacity: 0;
+    opacity: 1;
   }
   to {
-    opacity: 1;
+    opacity: 0;
   }
 }
 .pause {

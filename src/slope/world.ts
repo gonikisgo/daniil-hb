@@ -1,6 +1,7 @@
 import * as T from "three";
 import { bend, course, height } from "./course";
 import { Part, prop, rider } from "./model";
+import type { Run } from "./run";
 import { sky } from "./sky";
 
 function sign(text: string, color: string) {
@@ -177,18 +178,10 @@ export function world(canvas: HTMLCanvasElement) {
     follow = 0,
     zoom = 0,
     previousTime = 0;
-  function render(
-    t: number,
-    d: number,
-    x: number,
-    turn: number,
-    idle: number,
-    items: { kind: Kind; z: number; x: number }[],
-    shake: number,
-    guard: number,
-    boost: number,
-  ) {
-    const waiting = t < 0;
+  function render(run: Run, waiting: boolean, idle: number) {
+    const { meters: d, x, turn, items, guard, boost } = run;
+    const shake = run.impact * 0.14;
+    const t = waiting ? -1 : run.time;
     const front = waiting ? 1 : 1 - T.MathUtils.smoothstep(t, 0, 3.8);
     const smallJump = T.MathUtils.clamp((t - 44) / 1.4, 0, 1);
     const hop = 4 * smallJump * (1 - smallJump);
@@ -203,7 +196,7 @@ export function world(canvas: HTMLCanvasElement) {
       (t >= 83 ? 1.5 * (1 - jump) : 0);
     const twist = T.MathUtils.smoothstep(jump, 0, 1);
     player.root.position.set(x, air, 0);
-    player.pose(turn, idle, front, landing);
+    player.pose(run, waiting ? idle : t, front, landing + hop);
     player.root.rotation.y += twist * Math.PI * 2 + hop * 0.86;
     player.root.rotation.x = twist * Math.PI * 2;
     player.root.rotation.z += T.MathUtils.smoothstep(t, 86.05, 87) * 1.62;

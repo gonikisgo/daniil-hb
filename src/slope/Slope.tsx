@@ -76,17 +76,7 @@ export default function Slope({
         }
       }
       if (state === "intro" || state === "run") {
-        view.render(
-          state === "intro" ? -1 : r.time,
-          r.meters,
-          r.x,
-          r.turn,
-          now / 1000,
-          r.items,
-          r.impact * 0.14,
-          r.guard,
-          r.boost,
-        );
+        view.render(r, state === "intro", now / 1000);
       }
       frame = requestAnimationFrame(tick);
     }
@@ -148,6 +138,7 @@ export default function Slope({
     );
   }
   const r = run.current;
+  const landed = r.time >= 87;
   return (
     <section className={s.game} aria-label="Держи моё пиво">
       <canvas
@@ -163,11 +154,13 @@ export default function Slope({
       />
       <img
         className={s.photo}
-        data-visible={phase === "result"}
+        data-visible={landed}
         alt=""
         src={mediaUrl("slope/finish.jpg")}
       />
-      <header>
+      <header
+        style={{ visibility: phase === "run" && landed ? "hidden" : "visible" }}
+      >
         <button type="button" aria-label="Назад" onClick={back}>
           ‹
         </button>
@@ -225,7 +218,7 @@ export default function Slope({
       )}
       {phase === "run" && (
         <>
-          <div className={s.hud}>
+          <div className={s.hud} style={{ opacity: landed ? 0 : 1 }}>
             <progress value={r.time} max={duration} />
           </div>
           {r.time < r.until && (
@@ -233,7 +226,7 @@ export default function Slope({
               {r.message}
             </p>
           )}
-          {r.time >= 87 && <div className={s.white}>Приземление · 0/10</div>}
+          {landed && <div className={s.white} aria-hidden="true" />}
         </>
       )}
       {phase === "pause" && (

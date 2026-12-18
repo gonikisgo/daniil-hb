@@ -15,6 +15,9 @@ export function createRun() {
     meters: 0,
     speed: 0,
     beers: 0,
+    drinks: 0,
+    lastSip: -2,
+    stumble: 0,
     hits: 0,
     boost: 0,
     guard: 0,
@@ -74,6 +77,8 @@ export function advance(r: Run, dt: number, event: (kind: Kind) => void) {
     r.until = t + 1.25;
     if (kind === "beer") {
       r.beers++;
+      r.drinks++;
+      r.lastSip = t;
       r.message = "+0,5 л";
     } else if (kind === "shot") {
       r.boost = 3;
@@ -85,6 +90,7 @@ export function advance(r: Run, dt: number, event: (kind: Kind) => void) {
       r.message = "🛡️";
     } else {
       r.hits++;
+      r.stumble = kind === "tree" ? 1 : -1;
       r.impact = 0.65;
       r.message = r.beers ? "−0,5 л" : "💥";
       r.beers = Math.max(0, r.beers - 1);

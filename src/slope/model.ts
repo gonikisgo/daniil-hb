@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Run } from "./run";
 
 // Bake the coloured primitives of each rigid part into a single draw call.
 export class Part {
@@ -75,12 +76,39 @@ export class Part {
   }
 }
 
+// Solve two equal segments in the plane defined by the joint's bend direction.
+function limb(parent: T.Group, upper: T.Mesh, lower: T.Mesh, length: number) {
+  parent.add(upper, lower);
+  const axis = new T.Vector3(0, 1, 0),
+    direction = new T.Vector3(),
+    joint = new T.Vector3(),
+    delta = new T.Vector3();
+  function align(mesh: T.Mesh, a: T.Vector3, b: T.Vector3) {
+    mesh.position.lerpVectors(a, b, 0.5);
+    delta.subVectors(b, a);
+    mesh.scale.y = delta.length() / length;
+    mesh.quaternion.setFromUnitVectors(axis, delta.normalize());
+  }
+  return (a: T.Vector3, b: T.Vector3, pole: T.Vector3) => {
+    direction.subVectors(b, a).normalize();
+    pole.addScaledVector(direction, -pole.dot(direction)).normalize();
+    joint
+      .lerpVectors(a, b, 0.5)
+      .addScaledVector(
+        pole,
+        Math.sqrt(Math.max(0, length ** 2 - a.distanceToSquared(b) / 4)),
+      );
+    align(upper, a, joint);
+    align(lower, joint, b);
+  };
+}
+
 export function rider() {
   const p = new Part(),
     root = new T.Group(),
     body = new T.Group();
-  const coat = 0x4334bf,
-    blue = 0x302483,
+  const coat = 0x413dac,
+    blue = 0x282573,
     black = 0x171929,
     strap = 0x303345;
   p.box(0xff7705, 0, 0.065, 0, 1.66, 0.08, 0.42);
@@ -93,15 +121,19 @@ export function rider() {
   }
   const board = p.mesh();
   root.add(board);
-  for (const side of [-1, 1]) {
-    p.ball(black, 0.32 * side, 0.405, 0.055, 0.15, 0.285, 0.168, -side * 0.09);
-    p.ball(0x20202f, 0.21 * side, 0.71, 0.044, 0.18, 0.295, 0.185, side * 0.55);
-    p.ball(black, 0.31 * side, 0.585, 0.105, 0.17, 0.145, 0.15);
-  }
-  p.ball(black, 0, 0.858, 0, 0.338, 0.2, 0.199);
-  root.add(p.mesh());
+  const legs = [-1, 1].map((side) => {
+    p.ball(black, 0, 0, 0, 0.151, 0.255, 0.166);
+    p.tube(strap, 0, -0.12, 0, 0.155, 0.145, 0.05);
+    const shin = p.mesh();
+    p.ball(0x20202f, 0, 0, 0, 0.177, 0.289, 0.185);
+    return {
+      side,
+      ankle: new T.Vector3(side * 0.31, 0.22, 0),
+      leg: limb(root, shin, p.mesh(), 0.371),
+    };
+  });
   root.add(body);
-  body.position.y = 0.87;
+  p.ball(black, 0, -0.015, 0, 0.34, 0.19, 0.207);
   p.ball(coat, 0, 0.348, 0, 0.382, 0.51, 0.26);
   p.ball(blue, 0, 0.061, 0, 0.386, 0.134, 0.265);
   p.box(0x242148, 0, 0.375, 0.254, 0.024, 0.625, 0.018);
@@ -113,46 +145,156 @@ export function rider() {
   p.ball(strap, 0, 0.32, -0.372, 0.27, 0.325, 0.108);
   p.box(black, 0, 0.314, -0.473, 0.399, 0.053, 0.019);
   p.box(0xcd3430, 0.204, 0.45, -0.443, 0.019, 0.093, 0.028);
+  for (const side of [-1, 1]) {
+    p.box(black, side * 0.262, 0.364, -0.381, 0.045, 0.36, 0.038, side * 0.12);
+    p.box(black, side * 0.326, 0.218, -0.148, 0.043, 0.07, 0.29);
+    p.box(
+      0xc23235,
+      side * 0.217,
+      0.202,
+      -0.446,
+      0.021,
+      0.078,
+      0.026,
+      -side * 0.3,
+    );
+    p.ball(blue, side * 0.19, 0.73, -0.193, 0.218, 0.14, 0.164);
+    p.box(strap, side * 0.22, 0.345, 0.216, 0.088, 0.065, 0.044);
+  }
+  p.box(black, -0.191, -0.033, -0.319, 0.043, 0.25, 0.033, -0.12);
+  p.box(0x9095b2, 0, 0.634, 0.231, 0.037, 0.091, 0.022, 0.28);
   body.add(p.mesh());
   p.ball(black, 0, 0.052, 0, 0.26, 0.309, 0.255);
   p.ball(0x22273b, 0, 0.213, 0, 0.305, 0.251, 0.305);
   p.ball(0x141829, 0, 0.27, 0, 0.302, 0.216, 0.302);
-  p.tube(0xffeff2, 0, 0.137, 0, 0.31, 0.309, 0.079, 0, 0, 18);
+  p.tube(0xd1d6fa, 0, 0.137, 0, 0.31, 0.309, 0.079, 0, 0, 18);
   p.ball(black, 0, 0.084, 0.219, 0.306, 0.165, 0.14);
   p.ball(0xf6b02f, 0, 0.092, 0.243, 0.281, 0.134, 0.137);
   p.ball(0x985e13, 0, 0.126, 0.268, 0.258, 0.081, 0.104);
   p.box(0xffdf83, -0.098, 0.137, 0.36, 0.15, 0.021, 0.015, 0.1);
   p.ball(black, 0, -0.013, 0.32, 0.052, 0.045, 0.045);
+  for (const side of [-1, 1]) {
+    p.box(
+      0x080a12,
+      side * 0.111,
+      0.269,
+      0.274,
+      0.118,
+      0.021,
+      0.022,
+      side * 0.11,
+    );
+    p.box(
+      0xc0ad66,
+      side * 0.045,
+      -0.012,
+      0.362,
+      0.12,
+      0.016,
+      0.018,
+      -side * 0.81,
+    );
+  }
   const head = p.mesh();
   body.add(head);
   head.position.y = 1.006;
   const arms = [-1, 1].map((side) => {
-    p.ball(coat, 0, -0.228, 0, 0.163, 0.308, 0.166);
-    p.ball(coat, 0, -0.477, 0.059, 0.154, 0.242, 0.16);
-    p.ball(black, 0, -0.706, 0.096, 0.124, 0.184, 0.127);
-    p.ball(black, -side * 0.101, -0.66, 0.157, 0.065, 0.09, 0.07);
-    const arm = p.mesh();
-    arm.position.set(0.338 * side, 0.626, 0);
-    body.add(arm);
-    return arm;
+    p.ball(coat, 0, 0, 0, 0.165, 0.29, 0.17);
+    p.box(blue, side * 0.159, 0.015, 0, 0.021, 0.14, 0.12);
+    const sleeve = p.mesh();
+    p.ball(coat, 0, 0, 0, 0.153, 0.245, 0.155);
+    p.tube(blue, 0, 0.136, 0, 0.139, 0.15, 0.082);
+    const reach = limb(body, sleeve, p.mesh(), 0.39);
+    p.ball(black, 0, 0, 0, 0.12, 0.143, 0.124);
+    p.ball(black, -side * 0.094, 0.018, 0.065, 0.06, 0.085, 0.064);
+    p.tube(strap, 0, -0.071, 0, 0.123, 0.119, 0.039);
+    const glove = p.mesh();
+    body.add(glove);
+    return {
+      side,
+      reach,
+      glove,
+      shoulder: new T.Vector3(0.332 * side, 0.62, 0),
+    };
   });
+  const mug = prop("beer");
+  mug.geometry.translate(0, -0.4, 0);
+  body.add(mug);
+  const pole = new T.Vector3(),
+    target = new T.Vector3();
+  const smooth = T.MathUtils.smoothstep;
   return {
     root,
     board,
-    pose(turn: number, time: number, front: number, air: number) {
-      const sway = Math.sin(time * 2.9) * 0.035;
-      root.rotation.y = -0.32 + (1 - front) * 2.59 - turn * 0.38;
-      root.rotation.z = turn * 0.11;
-      body.rotation.z = turn * 0.24 + sway;
-      body.rotation.x = 0.14 + 0.14 * Math.abs(turn) + air * 0.22;
-      body.rotation.y = 0.32 * (1 - front);
-      head.rotation.y = 0.44 * (1 - front) - turn * 0.4;
-      head.rotation.x = -0.14 + sway;
-      arms[0].rotation.z = -0.49 - (1 - front) * 0.6 - turn * 0.28 - air * 0.3;
-      arms[1].rotation.z =
-        0.76 + front * 1.62 + turn * 0.28 + air * 0.48 + sway * 3;
-      arms[0].rotation.x = -0.35;
-      arms[1].rotation.x = -0.24;
+    pose(run: Run, time: number, front: number, air: number) {
+      const { turn, impact, stumble, drinks } = run;
+      const riding = 1 - front;
+      const elapsed = run.time - run.lastSip;
+      const sip = smooth(elapsed, 0, 0.47) * (1 - smooth(elapsed, 0.84, 1.35));
+      const hit = Math.sin((Math.PI * impact) / 0.65);
+      const rock = stumble < 0 ? hit : 0,
+        tree = stumble > 0 ? hit : 0;
+      const tipsy = smooth(drinks, 1, 9) * riding;
+      const sway =
+        Math.sin(time * 2.9) * 0.03 +
+        tipsy * (0.13 * Math.sin(time * 3.4) + 0.065 * Math.sin(time * 5.7));
+      const carve = Math.abs(turn);
+      const tuck = Math.min(
+        1,
+        carve * 0.72 + air * 0.9 + rock + smooth(run.boost, 0, 1) * 0.52,
+      );
+      root.rotation.y = -0.32 + riding * 2.59 - turn * 0.38 + tree * 0.32;
+      root.rotation.z = turn * 0.095;
+      body.position.set(
+        turn * 0.07 + sway * 0.34,
+        0.877 - tuck * 0.169 + 0.019 * Math.sin(time * 5),
+        -0.11 * tuck,
+      );
+      body.rotation.set(
+        0.13 + tuck * 0.23 + rock * 0.25 - tree * 0.32,
+        0.32 * riding - 0.68 * sip + 0.18 * turn,
+        turn * 0.29 + sway - tree * 0.35,
+      );
+      head.rotation.set(
+        -0.14 - tuck * 0.14 - 0.32 * sip + rock * 0.26,
+        0.44 * riding - turn * 0.4 - 1.6 * sip,
+        -sway * 0.56,
+      );
+      for (const { side, ankle, leg } of legs) {
+        target.copy(body.position);
+        target.x += side * 0.174;
+        leg(ankle, target, pole.set(side * 0.33, 0, 1));
+      }
+      mug.visible = elapsed >= 0 && elapsed < 1.38;
+      mug.scale.setScalar(
+        0.52 * smooth(elapsed, 0, 0.14) * (1 - smooth(elapsed, 1.16, 1.38)),
+      );
+      mug.rotation.z = -1.05 * sip;
+      for (const { side, reach, glove, shoulder } of arms) {
+        const wave = front * (side > 0 ? 1 : 0);
+        const balance = 0.12 * Math.sin(time * 3.9 + side) * tipsy;
+        const hand = glove.position.set(
+          side *
+            (0.76 + 0.25 * riding - 0.19 * wave - 0.13 * hit - 0.09 * tuck),
+          0.1 +
+            0.26 * riding +
+            wave * (1.15 + 0.06 * Math.sin(time * 5)) +
+            side * (turn * 0.32 + balance) +
+            air * 0.4 +
+            tree * 0.7 +
+            rock * 0.21,
+          0.16 + rock * 0.33 - side * turn * 0.15,
+        );
+        if (side < 0) {
+          hand.lerp(target.set(-0.5, 0.87, 0.24), sip);
+          mug.position.copy(hand);
+          mug.position.x -= 0.13;
+          mug.position.y += 0.045;
+          mug.position.z -= 0.036;
+        }
+        reach(shoulder, hand, pole.set(side * 0.7, -1, -0.38));
+        glove.rotation.z = side * (riding * 0.86 + wave * 2.6);
+      }
     },
   };
 }
