@@ -1,6 +1,5 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Billiard } from "./Billiard";
-import { GymIcon } from "./gym/icon";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
@@ -93,7 +92,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
               push("gym");
             }}
           >
-            <GymIcon />
+            <img src={mediaUrl("gym-bar.webp")} alt="" draggable={false} />
             <span>Жим 100 кг</span>
             {progress.visited.includes("gym") && <b aria-hidden="true">✓</b>}
           </button>

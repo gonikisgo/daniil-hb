@@ -12,7 +12,7 @@ export function createRun() {
     time: 0,
     weight: 0,
     progress: 0.1,
-    effort: 0,
+    lastTap: -1,
     rest: 0,
     boost: 0,
     beers: 0,
@@ -34,18 +34,25 @@ export function beerUp(r: Run) {
 export function tap(r: Run) {
   if (r.rest || r.ending || r.done) return;
   r.taps++;
-  r.effort = Math.min(1, r.effort + (r.boost ? 0.64 : 0.32));
+  // A tap moves the bar immediately. Very fast repeats get less travel.
+  const gap = r.lastTap < 0 ? 1 : r.time - r.lastTap;
+  const lift = 0.067 - r.weight * 0.004;
+  const limit = gap * (0.3 - r.weight * 0.015);
+  r.progress = Math.min(
+    r.weight === goalIndex ? 0.99 : 1,
+    r.progress + Math.min(lift, limit) * (r.boost ? 2 : 1),
+  );
+  r.lastTap = r.time;
 }
 export function drink(r: Run) {
   if (!beerUp(r)) return false;
   r.beerUntil = 0;
   r.nextBeer = r.time + 9;
   r.beers++;
-  r.boost = 4;
-  r.effort = 1;
+  r.boost = 1.25;
   return true;
 }
-// dt is subdivided by the caller. Taps refill effort instead of jumping the bar.
+// No stored upward force. Between taps the weight only sinks.
 export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
   if (r.done) return;
   r.time += dt;
@@ -54,12 +61,12 @@ export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
     const prev = r.ending;
     r.ending += dt;
     const drop = Math.min(1, Math.max(0, (r.ending - 1.6) / 0.33));
-    r.progress = 0.94 * (1 - drop * drop);
+    r.progress = 0.99 * (1 - drop * drop);
     if (prev < 1.93 && r.ending >= 1.93) {
       event("crush");
       r.shake = 1;
     }
-    if (r.ending >= 4.1) r.done = true;
+    if (r.ending >= 4.85) r.done = true;
     return;
   }
   if (r.rest) {
@@ -67,7 +74,7 @@ export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
     if (!r.rest) {
       if (!r.failed) r.weight++;
       r.progress = 0.1;
-      r.effort = 0;
+      r.lastTap = -1;
       r.taps = 0;
       r.failed = false;
       event("load");
@@ -79,20 +86,9 @@ export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
     r.beerUntil = r.time + 3.6;
     r.nextBeer = r.time + 9;
   }
-  r.effort = Math.max(0, r.effort - dt * (0.59 + r.weight * 0.076));
-  // A full effort takes about five seconds per weight. Beer helps slower players.
   if (!r.taps) return;
-  const speed = (0.225 - r.weight * 0.013) * (r.boost ? 1.22 : 1);
-  r.progress = Math.max(
-    0,
-    Math.min(
-      1,
-      r.progress +
-        dt * (r.effort ? speed * Math.min(1, r.effort * 1.65) : -0.145),
-    ),
-  );
-  if (r.weight === goalIndex && r.progress >= 0.94) {
-    r.progress = 0.94;
+  if (r.weight === goalIndex && r.progress >= 0.99) {
+    r.progress = 0.99;
     r.ending = dt;
     r.boost = 0;
     r.beerUntil = 0;
@@ -103,7 +99,9 @@ export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
     r.beerUntil = 0;
     r.boost = 0;
     event("rep");
-  } else if (r.progress === 0) {
+  } else {
+    r.progress = Math.max(0, r.progress - dt * (0.06 + r.weight * 0.006));
+    if (r.progress > 0) return;
     r.fails++;
     r.failed = true;
     r.rest = 1.6;

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cameraman } from "./cameraman";
 import { arms, barbell, bottle, gymRoom, lifter } from "./model";
 
 type Params = {
@@ -148,7 +149,7 @@ export function world(canvas: HTMLCanvasElement) {
     left,
     shadow(2.6, 4.2, 0, -0.17),
     shadow(1.8, 1.3, -1.3, 1),
-    shadow(1.8, 1.5, -2.6, -0.6),
+    shadow(1.8, 1.5, -2.6, -0.12),
   );
   for (const s of [-1, 1]) scene.add(shadow(0.52, 0.84, 0.46 * s, 0.8));
   for (const y of [2.91, 3.02]) {
@@ -160,6 +161,14 @@ export function world(canvas: HTMLCanvasElement) {
     scene.add(lamp);
   }
   scene.add(gymRoom());
+  const friend = cameraman();
+  friend.root.position.set(-1.41, 0, -0.33);
+  friend.root.rotation.y = 1.39;
+  scene.add(friend.root, shadow(1.05, 0.96, -1.41, -0.33));
+  const faceLight = new T.PointLight(0xffdfbd, 2.1, 2.5);
+  faceLight.position.set(-0.45, 1.94, 0.04);
+  scene.add(faceLight);
+
   const { bench, torso } = lifter();
   scene.add(bench, torso);
   const bar = barbell();
@@ -220,6 +229,7 @@ export function world(canvas: HTMLCanvasElement) {
     const lower = T.MathUtils.smoothstep(0.66 - p.rest, 0, 0.66);
     const onRack = p.rest > 0 ? rackIn * (1 - lower) : 0;
     const press = p.rest > 0 ? 1 - 0.9 * lower : p.progress;
+    friend.pose(p.idle, p.ending, press);
     const held = p.lift * (1 - onRack);
     const barY = 1.48 + (1.126 + press * 0.52 - 1.48) * held + tremor;
     const barZ = -0.82 + held * 0.22;

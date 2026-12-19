@@ -42,14 +42,30 @@ it("does not punish someone before the first tap", () => {
   expect(r.fails).toBe(1);
   expect(r.weight).toBe(0);
 });
-it("beer doubles effort and disappears", () => {
+it("a tap lifts immediately and progress never climbs between taps", () => {
   const r = createRun();
+  tap(r);
+  expect(r.progress).toBeGreaterThan(0.1);
+  for (let i = 0; i < 30; i++) {
+    const before = r.progress;
+    advance(r, 1 / 60, () => {});
+    expect(r.progress).toBeLessThan(before);
+  }
+});
+it("beer doubles a single tap without moving the bar on its own", () => {
+  const r = createRun(),
+    plain = createRun();
   r.beerUntil = 1;
   expect(drink(r)).toBe(true);
   expect(drink(r)).toBe(false);
-  r.effort = 0;
+  expect(r.progress).toBe(0.1);
   tap(r);
-  expect(r.effort).toBeCloseTo(0.64);
+  tap(plain);
+  expect(r.progress - 0.1).toBeCloseTo((plain.progress - 0.1) * 2);
+  r.time = plain.time = 0.14;
+  tap(r);
+  tap(plain);
+  expect(r.progress - 0.1).toBeCloseTo((plain.progress - 0.1) * 2);
 });
 it("no tap can lift the bar after the collapse", () => {
   const { r } = simulate(6);

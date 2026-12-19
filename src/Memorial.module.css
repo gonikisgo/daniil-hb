@@ -233,8 +233,7 @@
   color: #241918;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sleep img,
-  .sleep.gym svg {
+  .sleep img {
     animation: nod 3s ease-in-out infinite;
   }
   .progress span {
@@ -264,8 +263,8 @@
   right: 4%;
   top: 47%;
 }
-.sleep.gym svg {
-  width: min(25vw, 13dvh);
+.sleep.gym img {
+  width: min(29vw, 15dvh);
   height: auto;
   filter: drop-shadow(0 3px 6px #000);
 }

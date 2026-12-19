@@ -11,6 +11,7 @@ import s from "./Gym.module.css";
 import { advance, beerUp, createRun, drink, quips, tap, weights } from "./run";
 import { world } from "./world";
 
+const dialMarks = Array.from({ length: 31 }, (_, i) => i);
 type Phase = "intro" | "run" | "pause" | "result" | "error";
 
 export default function Gym({
@@ -226,9 +227,9 @@ export default function Gym({
           </div>
           <div className={s.start}>
             <p>
-              Тапай по экрану, чтобы поднять штангу.
+              Каждый тап поднимает штангу.
               <br />
-              Нажми на пиво — удвоишь силу нажатий.
+              Пока не жмёшь, она опускается.
             </p>
             <button type="button" className={s.cta} onClick={start}>
               Жмём!
@@ -270,22 +271,54 @@ export default function Gym({
               <>
                 <p>
                   {r.boost > 0
-                    ? `Протеин JIM  ×2  ·  ${Math.ceil(r.boost)} с`
+                    ? `Протеин JIM  ×2  ·  ${r.boost.toFixed(1)} с`
                     : beerUp(r)
                       ? "Хватай пиво!"
                       : !r.taps
                         ? "Тапай по экрану"
-                        : r.effort < 0.25
+                        : r.time - r.lastTap > 0.45
                           ? "Чаще, Даня!"
                           : r.weight === 4
                             ? "Ещё чуть-чуть…"
                             : "Держи темп"}
                 </p>
-                <progress aria-label="Штанга" value={r.progress} max={1} />
-                <div className={s.caption}>
-                  <span>Жим</span>
-                  <span>{Math.floor(r.progress * 100)}%</span>
-                </div>
+                <svg
+                  className={s.dial}
+                  viewBox="0 0 240 104"
+                  role="img"
+                  aria-label={`Высота штанги ${Math.round(r.progress * 100)}%`}
+                >
+                  <path
+                    d="M14 94 A108 108 0 0 1 226 94"
+                    fill="none"
+                    stroke="#111a1f"
+                    strokeWidth="17"
+                  />
+                  {dialMarks.map((i) => (
+                    <path
+                      key={i * 5.2}
+                      d={i % 5 === 0 ? "M120 4V20" : "M120 4V14"}
+                      transform={`rotate(${i * 5.2 - 78} 120 114)`}
+                      stroke={
+                        i <= r.progress * 30
+                          ? i >= 27
+                            ? "#ff6043"
+                            : "#ffcb35"
+                          : "#697374"
+                      }
+                      strokeWidth={i % 5 === 0 ? 5 : 3}
+                    />
+                  ))}
+                  <path
+                    d="M117 66L120 17L123 66Z"
+                    fill="#ff613b"
+                    transform={`rotate(${r.progress * 156 - 78} 120 114)`}
+                  />
+                  <path d="M66 104Q77 53 120 53T174 104" fill="#080d10" />
+                  <text x="120" y="93" fill="currentColor" textAnchor="middle">
+                    {Math.round(r.progress * 100)}%
+                  </text>
+                </svg>
               </>
             )}
           </div>
@@ -298,7 +331,11 @@ export default function Gym({
       )}
       {phase === "run" && r.ending > 0 && (
         <div className={s.finale} data-crushed={r.ending >= 1.93}>
-          {r.ending < 1.93 ? "ЕЩЁ САНТИМЕТР…" : "СТРАХУЙ, БЛЯ!"}
+          {r.ending < 1.93
+            ? "99% · ЕЩЁ САНТИМЕТР…"
+            : r.ending < 3.05
+              ? "СТРАХУЙ, БЛЯ!"
+              : "«Погоди, я снимаю!»"}
         </div>
       )}
       {phase === "pause" && (
