@@ -1,11 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The spam swarm pops in over the home page; clear the initial windows before
-// touching home controls so the two features do not fight over taps. The
-// bottom popup stays: it lives in the lower quarter, away from the buttons.
 async function clearSpam(page: Page) {
   const initials = page.locator("[data-kind='initial']");
-  await initials.first().getByRole("button", { name: "Закрыть рекламу" });
+
   for (let i = 0; i < 8 && (await initials.count()) > 0; i++) {
     const before = await initials.count();
     const cross = initials
@@ -23,6 +20,12 @@ async function clearSpam(page: Page) {
       }
     }
   }
+  const bottom = page.locator("[data-kind='recurring']");
+  if (await bottom.count())
+    await bottom
+      .getByRole("button", { name: "Закрыть рекламу" })
+      .dispatchEvent("click");
+  await expect(page.locator("[data-spam]")).toHaveCount(0);
 }
 
 test("a short tap keeps the card, a full hold fades to black", async ({
@@ -48,13 +51,13 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     name: /^(Спи спокойно|Сорвать куш|Держи моё пиво|Жим 100 кг|[4-6])$/,
   });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
-  for (const slot of (await slots.all()).slice(0, 4)) {
+  for (const slot of await slots.all()) await expect(slot).toBeDisabled();
+  await clearSpam(page);
+  for (const slot of (await slots.all()).slice(0, 4))
     await expect(slot).toBeEnabled();
-  }
   for (const slot of (await slots.all()).slice(4)) {
     await expect(slot).toBeDisabled();
   }
-  await clearSpam(page);
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -164,6 +167,10 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await other.close();
   await page.reload();
   await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
+  await page.mouse.move(150, 300);
+  await page.mouse.down();
+  await expect(page.locator("[data-kind=initial]")).toHaveCount(8);
+  await page.mouse.up();
 });
 test("lever, saved spins and third-spin prize", async ({ page }) => {
   await page.goto("./");

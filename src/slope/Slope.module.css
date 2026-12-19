@@ -52,8 +52,7 @@
   pointer-events: none;
 }
 .game header button,
-.game header div,
-.hud p {
+.game header div {
   pointer-events: auto;
   background: #102646df;
   border-radius: 26px;
@@ -133,7 +132,7 @@
   translate: 0 3px;
 }
 .hud,
-.steer,
+.feedback,
 .white {
   position: absolute;
   pointer-events: none;
@@ -161,31 +160,32 @@
 .hud progress::-webkit-progress-value {
   background: #ff9329;
 }
-.hud p {
-  pointer-events: none;
-  max-width: 80%;
-  padding: 10px 15px;
-  margin: 6px 0;
-  font-size: 14px;
-}
-.steer {
-  left: 10%;
-  width: 80%;
-  bottom: calc(var(--bottom) + 18px);
-  color: #16345a;
-  font: 800 12px system-ui;
-  letter-spacing: 2px;
-  padding: 12px 0;
-  border-bottom: 3px solid #22496566;
-}
-.steer i {
-  position: absolute;
-  bottom: -6px;
-  background: #ff7518;
-  width: 21%;
-  height: 9px;
-  border-radius: 5px;
+.feedback {
+  top: 55%;
+  left: 25%;
   translate: -50%;
+  margin: 0;
+  color: white;
+  font: 900 italic 24px system-ui;
+  text-shadow:
+    0 2px 3px #072957,
+    0 0 8px #072957;
+  animation: collect 1.2s ease-out both;
+}
+@keyframes collect {
+  from {
+    transform: scale(0.6);
+  }
+  20% {
+    transform: translateY(-10px) scale(1.1);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-45px);
+    opacity: 0;
+  }
 }
 .end,
 .pause,
@@ -197,17 +197,15 @@
   align-content: center;
 }
 .white {
-  animation: impact 0.38s both;
+  animation: impact 0.55s both;
   background: white;
-  color: #1c3659;
-  font-size: 22px;
 }
 @keyframes impact {
   from {
-    opacity: 0;
+    opacity: 1;
   }
   to {
-    opacity: 1;
+    opacity: 0;
   }
 }
 .pause {

@@ -8,7 +8,7 @@ import {
 import { mediaUrl } from "../mediaUrl";
 import { saveBest } from "../navigation";
 import { slopeSound } from "./audio";
-import { advance, createRun, duration, liters, names, prompt } from "./run";
+import { advance, createRun, duration, liters } from "./run";
 import s from "./Slope.module.css";
 import { world } from "./world";
 
@@ -22,6 +22,7 @@ export default function Slope({
   best: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const finger = useRef(0);
   const run = useRef(createRun());
   const sound = useRef<ReturnType<typeof slopeSound> | null>(null);
   const mode = useRef<Phase>("intro");
@@ -57,33 +58,24 @@ export default function Slope({
           Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
         if (steer)
           r.target = Math.max(-3.7, Math.min(3.7, r.target + steer * dt * 6));
-        const prev = r.time;
+
         for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
           advance(r, Math.min(remaining, 1 / 60), (kind) =>
             sound.current?.event(kind),
           );
-        if (prev < 87 && r.time >= 87) sound.current?.crash();
         if (now - lastUI > 65) {
           lastUI = now;
           refresh(now);
-          sound.current?.update(r.speed, r.turn);
+          sound.current?.update(r);
         }
         if (r.time >= duration) {
-          sound.current?.update(0, 0);
+          sound.current?.pause();
           setRecord(saveBest(r.beers));
           change("result");
         }
       }
       if (state === "intro" || state === "run") {
-        view.render(
-          state === "intro" ? -1 : r.time,
-          r.meters,
-          r.x,
-          r.turn,
-          now / 1000,
-          r.items,
-          r.impact * 0.14,
-        );
+        view.render(r, state === "intro", now / 1000);
       }
       frame = requestAnimationFrame(tick);
     }
@@ -137,33 +129,39 @@ export default function Slope({
       !e.currentTarget.hasPointerCapture(e.pointerId)
     )
       return;
-    const box = e.currentTarget.getBoundingClientRect();
-    run.current.target = Math.min(
-      3.7,
-      Math.max(-3.7, ((e.clientX - box.left) / box.width - 0.5) * 8.8),
+    const delta = (e.clientX - finger.current) / e.currentTarget.clientWidth;
+    finger.current = e.clientX;
+    run.current.target = Math.max(
+      -3.7,
+      Math.min(3.7, run.current.target + delta * 13),
     );
   }
   const r = run.current;
+  const landed = r.time >= 87;
   return (
     <section className={s.game} aria-label="Держи моё пиво">
       <canvas
         ref={canvas}
         aria-label="Снежный склон"
         onPointerDown={(e) => {
-          if (phase === "run") {
+          if (phase === "run" && e.isPrimary) {
             e.currentTarget.setPointerCapture(e.pointerId);
-            steer(e);
+            finger.current = e.clientX;
           }
         }}
         onPointerMove={steer}
       />
       <img
         className={s.photo}
-        data-visible={phase === "result"}
+        data-visible={landed}
         alt=""
         src={mediaUrl("slope/finish.jpg")}
       />
-      <header>
+      <header
+        style={{
+          visibility: phase === "run" && r.time >= 83 ? "hidden" : "visible",
+        }}
+      >
         <button type="button" aria-label="Назад" onClick={back}>
           ‹
         </button>
@@ -188,7 +186,10 @@ export default function Slope({
             type="button"
             aria-label={mute ? "Включить звук" : "Выключить звук"}
             onClick={() => {
-              if (!mute) sound.current?.pause();
+              if (!mute) {
+                sound.current?.dispose();
+                sound.current = null;
+              }
               setMute(!mute);
             }}
           >
@@ -199,7 +200,7 @@ export default function Slope({
       {phase === "intro" && (
         <>
           <div className={s.title}>
-            <strong>ТРАССА B15 • 90 СЕК</strong>
+            <strong>ПИВНАЯ ПОЛЯНА • 90 СЕК</strong>
             <h1>
               Держи моё
               <br />
@@ -221,16 +222,15 @@ export default function Slope({
       )}
       {phase === "run" && (
         <>
-          <div className={s.hud}>
+          <div className={s.hud} style={{ opacity: r.time >= 83 ? 0 : 1 }}>
             <progress value={r.time} max={duration} />
-            <strong>{names[Math.min(6, Math.floor(r.beers / 2))]}</strong>
-            {r.guard > 0 && <small>Броня · {Math.ceil(r.guard)} с</small>}
-            {prompt(r) && <p>{prompt(r)}</p>}
           </div>
-          <div className={s.steer}>
-            ‹　 РУЛИ ЗДЕСЬ　 ›<i style={{ left: `${50 + r.target * 11}%` }} />
-          </div>
-          {r.time >= 87 && <div className={s.white}>Приземление · 0/10</div>}
+          {r.time < r.until && (
+            <p key={r.until} className={s.feedback}>
+              {r.message}
+            </p>
+          )}
+          {landed && <div className={s.white} aria-hidden="true" />}
         </>
       )}
       {phase === "pause" && (

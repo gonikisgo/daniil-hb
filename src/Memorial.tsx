@@ -1,10 +1,11 @@
-import { lazy, Suspense, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Billiard } from "./Billiard";
 import { GymIcon } from "./gym/icon";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
 import { Slot, SlotIcon } from "./Slot";
+import { SpamAds } from "./SpamAds";
 import { play } from "./sounds";
 
 const Slope = lazy(() => import("./slope/Slope"));
@@ -12,6 +13,7 @@ const Gym = lazy(() => import("./gym/Gym"));
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
   const open = page !== "home" && page !== "settings";
+  const [blocked, setBlocked] = useState(true);
   const visited = progress.visited.includes("sleep");
   const settings = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -33,6 +35,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         <div className={styles.menu}>
           <button
             type="button"
+            disabled={blocked}
             aria-label="Спи спокойно"
             className={styles.sleep}
             aria-description={visited ? "Просмотрено" : undefined}
@@ -51,6 +54,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
+            disabled={blocked}
             className={`${styles.sleep} ${styles.casino}`}
             aria-label="Сорвать куш"
             data-visited={progress.visited.includes("slot")}
@@ -65,6 +69,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
+            disabled={blocked}
             className={`${styles.sleep} ${styles.slope}`}
             aria-label="Держи моё пиво"
             data-visited={progress.visited.includes("slope")}
@@ -76,6 +81,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
+            disabled={blocked}
             className={`${styles.sleep} ${styles.gym}`}
             aria-label="Жим 100 кг"
             data-visited={progress.visited.includes("gym")}
@@ -94,6 +100,14 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             </button>
           ))}
         </div>
+        {!open && (
+          <SpamAds
+            key={progress.run}
+            run={progress.run}
+            paused={page === "settings"}
+            onBlocked={setBlocked}
+          />
+        )}
         <button
           type="button"
           className={styles.progress}

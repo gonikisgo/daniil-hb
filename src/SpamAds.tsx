@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mediaUrl } from "./mediaUrl";
 import { RickRoll } from "./RickRoll";
 import styles from "./SpamAds.module.css";
@@ -20,7 +20,7 @@ const SPAM_PHOTOS = [
 ];
 
 export const AD_TEXTS = [
-  "анна 3 км от вас желает поразвлечься 😏",
+  "Анна в 3 км от вас желает поразвлечься 😏",
   "Лариса из Одессы ищет мужика с тачкой и баблом! 💰",
   "СРОЧНО! Твоя бывшая всё ещё здесь. Вернись — у неё кот и пельмени 🥟",
   "Горячие шлюхи твоего района! 200 метров от тебя, прямо сейчас 🥵",
@@ -36,7 +36,7 @@ export const AD_TEXTS = [
   "ТРАХАЙ-КАЗНО: госпрограмма поддержки рождаемости. Успей до конца года!",
   "Сосед сверху стучит по трубе. Он тоже хочет поразвлечься 🥁",
   "Бесплатный сыр только в мышеловке, а ты — в моей постели 🧀",
-  "Твой вайфай взломан! Смотрит, как ты порномотришь. Смени пароль, пцос",
+  "Твой вайфай взломан! Смотрят, как ты смотришь порно. Смени пароль, пёс!",
   "Подписка на фото Вована из качалки — 300 ₽/мес. Оплата картой мамы 💳",
   "СРОЧНО! Твоя очередь в ЖЭКе. Возьми талон, пока не отшибли 🔢",
   "Аноним дарит тебе пивка и два места в бане. Забери до полуночи! 🍺",
@@ -44,7 +44,7 @@ export const AD_TEXTS = [
   "Халява только для халявщиц: 100 ₽ за то, что покричишь в микрофон 🎤",
   "КАЧАЛКА ДОМА: бицепс за 3 дня, иначе вернём настроение 💪",
   "СНОУБОРД ЗА 999 ₽: гора ждёт, диван зовёт 🏂",
-  "КУРСЫ СНОБОРДА: научим падать так, что залы аплодировали",
+  "КУРСЫ СНОУБОРДИНГА: научим падать так, что весь склон будет аплодировать!",
   "ПРОТЕИН ОТ JIM: мышцы сами просят добавку 🥛",
 ];
 
@@ -76,7 +76,7 @@ export const BEG_TEXTS = [
 export const ANGRY_TEXTS = [
   "Сколько можно?! Два клика не сделал?! 😤",
   "Ты вообще умеешь нажимать?! 🖱️",
-  "Лада, закрывай, я всё равно надоем! 😏",
+  "Ладно, закрывай, я всё равно надоем! 😏",
 ];
 
 export const CTA_TEXT = "ЖМИ СЮДА — БЕСПЛАТНО 🆓";
@@ -105,15 +105,20 @@ export const SPAM_LINKS = [
 // returns to the same ads, minus the window whose button was clicked.
 const STORE_KEY = "daniil-hb.spam.v1";
 
-type Stored = { ads: Ad[]; everSpawned: boolean };
+type Stored = { run: number; ads: Ad[]; everSpawned: boolean };
 
-function readStore(): Stored | null {
+function readStore(run: number): Stored | null {
   try {
     const raw = sessionStorage.getItem(STORE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { ads?: unknown; everSpawned?: boolean };
-    if (!Array.isArray(parsed.ads)) return null;
+    const parsed = JSON.parse(raw) as {
+      run?: number;
+      ads?: unknown;
+      everSpawned?: boolean;
+    };
+    if (parsed.run !== run || !Array.isArray(parsed.ads)) return null;
     return {
+      run,
       ads: parsed.ads as Ad[],
       everSpawned: parsed.everSpawned === true,
     };
@@ -298,11 +303,25 @@ function makeRecurring(text: string): Ad {
   };
 }
 
-export function SpamAds() {
+export function SpamAds({
+  run,
+  paused,
+  onBlocked,
+}: {
+  run: number;
+  paused: boolean;
+  onBlocked: (blocked: boolean) => void;
+}) {
   const [rickOpen, setRickOpen] = useState(false);
   const [ads, setAds] = useState<Ad[]>(() => {
-    const stored = readStore();
-    if (stored) return stored.ads;
+    const stored = readStore(run);
+    if (stored) {
+      for (const ad of stored.ads) {
+        nextId = Math.max(nextId, ad.id + 1);
+        zCounter = Math.max(zCounter, ad.z);
+      }
+      return stored.ads;
+    }
     const shapes = shapesFor(INITIAL_COUNT);
     const texts = shuffled(AD_TEXTS).slice(0, INITIAL_COUNT);
     // Only a couple of windows play hard to close; the friend must not rage
@@ -348,51 +367,59 @@ export function SpamAds() {
     INITIAL_COUNT - ads.filter((ad) => ad.kind === "initial").length >= 4;
   const recurringOpen = ads.some((ad) => ad.kind === "recurring");
   const [everSpawned, setEverSpawned] = useState(
-    () => readStore()?.everSpawned ?? false,
+    () => readStore(run)?.everSpawned ?? false,
   );
 
+  const blocked = ads.length > 0 || rickOpen;
+  useLayoutEffect(() => onBlocked(blocked), [onBlocked, blocked]);
   // Keep the swarm across page switches and slide-backs.
   useEffect(() => {
-    writeStore({ ads, everSpawned });
-  }, [ads, everSpawned]);
+    writeStore({ run, ads, everSpawned });
+  }, [run, ads, everSpawned]);
 
-  // Every window gets its own open thunk on the schedule of its pop-in, so a
-  // burst of popups overlaps into a clamour like a real popup storm.
   const sounded = useRef(new Set<number>());
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const scheduled: number[] = [];
-    for (const ad of ads) {
-      if (sounded.current.has(ad.id)) continue;
-      sounded.current.add(ad.id);
-      scheduled.push(ad.id);
-      if (ad.kind === "initial") {
-        timers.push(setTimeout(playOpen, (ad.delay ?? 0) * 1000));
-      } else {
-        playOpen();
-      }
-    }
+    if (paused) return;
+    const timers = ads
+      .filter((ad) => !sounded.current.has(ad.id))
+      .map((ad) =>
+        setTimeout(
+          () => {
+            sounded.current.add(ad.id);
+            playOpen();
+          },
+          (ad.delay ?? 0) * 1000,
+        ),
+      );
     return () => {
       timers.forEach(clearTimeout);
-      // Unsound the interrupted ones so a later pass can play them again.
-      for (const id of scheduled) sounded.current.delete(id);
     };
-  }, [ads]);
+  }, [ads, paused]);
 
-  // One popup at the bottom at a time: the first appears the moment the
-  // swarm is cleared (see onCross), every next one 30 seconds after the
-  // previous was closed.
+  const remaining = useRef(RECURRING_EVERY_MS);
   useEffect(() => {
-    if (!thinned || recurringOpen) return;
+    if (!thinned || recurringOpen) {
+      remaining.current = RECURRING_EVERY_MS;
+      return;
+    }
+    if (paused) return;
+    const started = performance.now();
     const timer = setTimeout(() => {
+      const popup = makeRecurring(nextText());
       setAds((current) =>
         current.some((ad) => ad.kind === "recurring")
           ? current
-          : [...current, makeRecurring(nextText())],
+          : [...current, popup],
       );
-    }, RECURRING_EVERY_MS);
-    return () => clearTimeout(timer);
-  }, [thinned, recurringOpen]);
+    }, remaining.current);
+    return () => {
+      clearTimeout(timer);
+      remaining.current = Math.max(
+        0,
+        remaining.current - (performance.now() - started),
+      );
+    };
+  }, [thinned, recurringOpen, paused]);
 
   // Touching a background window brings it to the front, like a real one.
   function bringToFront(id: number) {
@@ -404,6 +431,7 @@ export function SpamAds() {
   // Spam windows fight for attention: every few seconds one steals the
   // front, so even a fully buried window eventually becomes tappable.
   useEffect(() => {
+    if (paused || rickOpen) return;
     const timer = setInterval(() => {
       setAds((current) => {
         if (current.length === 0) return current;
@@ -414,35 +442,13 @@ export function SpamAds() {
       });
     }, 4000);
     return () => clearInterval(timer);
-  }, []);
-
-  // A covered window's cross can peek out from under its neighbour; a press
-  // on that corner belongs to the covered window, not the covering body.
-  function adUnderCross(x: number, y: number, self: number) {
-    for (const node of document.querySelectorAll("button[data-ad]")) {
-      const id = Number(node.getAttribute("data-ad"));
-      if (id === self) continue;
-      const rect = node.getBoundingClientRect();
-      if (
-        x >= rect.left - 8 &&
-        x <= rect.right + 8 &&
-        y >= rect.top - 8 &&
-        y <= rect.bottom + 8
-      ) {
-        return id;
-      }
-    }
-    return 0;
-  }
+  }, [paused, rickOpen]);
 
   // Write the swarm minus this window before the landing page loads, so a
   // slide-back returns to the same ads without the clicked one.
   function onCta(id: number) {
     play("click");
-    writeStore({
-      ads: ads.filter((ad) => ad.id !== id),
-      everSpawned,
-    });
+    writeStore({ run, ads: ads.filter((ad) => ad.id !== id), everSpawned });
   }
 
   // Like real ads: a stubborn window dodges the first two cross clicks — it
@@ -488,7 +494,7 @@ export function SpamAds() {
   }
 
   return (
-    <div className={styles.layer}>
+    <div className={styles.layer} data-blocked={blocked} data-paused={paused}>
       {ads.map((ad) => (
         <div
           key={ad.id}
@@ -497,16 +503,15 @@ export function SpamAds() {
           data-shape={ad.shape}
           data-defied={ad.clicks === 0 ? undefined : String(ad.clicks)}
           className={styles.ad}
-          onPointerDown={(event) => {
-            const covered = adUnderCross(event.clientX, event.clientY, ad.id);
-            if (covered) onCross(covered);
-            else bringToFront(ad.id);
-          }}
+          inert={rickOpen}
+          onPointerDown={() => bringToFront(ad.id)}
           style={{
-            left: `${ad.x}px`,
+            left: `clamp(7px,${ad.x}px,100% - min(${ad.winW}px,100% - 14px) - 7px)`,
             zIndex: ad.z,
             ...(ad.bottom === undefined
-              ? { top: `${ad.y ?? 0}px` }
+              ? {
+                  top: `clamp(calc(max(6px, env(safe-area-inset-top)) + 56px),${ad.y ?? 0}px,100% - ${ad.winH + 35}px)`,
+                }
               : { bottom: ad.bottom }),
             animationDelay: ad.delay === undefined ? undefined : `${ad.delay}s`,
           }}
@@ -562,6 +567,9 @@ export function SpamAds() {
                   if (ad.rick) {
                     event.preventDefault();
                     setRickOpen(true);
+                    setAds((current) =>
+                      current.filter((item) => item.id !== ad.id),
+                    );
                   }
                   onCta(ad.id);
                 }}

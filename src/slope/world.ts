@@ -1,5 +1,9 @@
 import * as T from "three";
+import { bend, course, height } from "./course";
 import { Part, prop, rider } from "./model";
+import type { Run } from "./run";
+import { sky } from "./sky";
+import { spectators } from "./spectators";
 
 function sign(text: string, color: string) {
   const canvas = document.createElement("canvas");
@@ -45,6 +49,24 @@ export function world(canvas: HTMLCanvasElement) {
   scene.add(light, new T.HemisphereLight(0xf0faff, 0xb9cbe7, 1.71));
   const player = rider();
   scene.add(player.root);
+  const crowd = spectators(scene);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const echo = new T.Group();
+  scene.add(echo);
+  const haze = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    color: 0x9acaee,
+  });
+  const copies: { part: T.Mesh; copy: T.Mesh }[] = [];
+  player.root.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return;
+    const copy = new T.Mesh(part.geometry, haze);
+    copy.matrixAutoUpdate = false;
+    echo.add(copy);
+    copies.push({ part, copy });
+  });
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -59,13 +81,8 @@ export function world(canvas: HTMLCanvasElement) {
   observer.observe(canvas);
   const fog = new T.Fog(0xdcefff, 21, 91);
   scene.fog = fog;
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(130, 150),
-    new T.MeshLambertMaterial({ color: 0xd3e6fb }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.z = -54;
-  scene.add(floor);
+  const horizon = sky(scene, camera);
+  const piste = course(scene);
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 20),
     new T.MeshBasicMaterial({
@@ -79,105 +96,15 @@ export function world(canvas: HTMLCanvasElement) {
   shadow.position.y = 0.023;
   scene.add(shadow);
   const p = new Part();
-  for (let i = 0; i < 42; i++) {
-    const a = i * 2.4;
-    const height = 18 + Math.sin(i * 37) * 10;
-    const x = Math.cos(a) * 110,
-      z = Math.sin(a) * 110;
-    p.tube(0x8caada, x, height * 0.3, z, 0, 32, height * 1.4, 0, 0, 6);
-    p.tube(0xe4f0ff, x, height * 0.75, z, 0, 12, height * 0.54, 0, 0, 6);
-  }
-  const mountains = p.mesh();
-  mountains.material.fog = false;
-  scene.add(mountains);
   const models = {
     tree: prop("tree"),
-    hut: prop("hut"),
+
     beer: prop("beer"),
     shot: prop("shot"),
     pickle: prop("pickle"),
     rock: prop("rock"),
   };
-  const forest = new T.InstancedMesh(
-    models.tree.geometry,
-    models.tree.material,
-    78,
-  );
-  const huts = new T.InstancedMesh(
-    models.hut.geometry,
-    models.hut.material,
-    12,
-  );
   const dummy = new T.Object3D();
-  for (let i = 0; i < 78; i++) {
-    const side = i % 2 ? 1 : -1;
-    dummy.position.set(
-      side * (6 + Math.abs(Math.sin(i * 45)) * 11),
-      0,
-      8 - i * 1.35,
-    );
-    dummy.scale.setScalar(1 + Math.sin(31 * i) * 0.48);
-    dummy.updateMatrix();
-    forest.setMatrixAt(i, dummy.matrix);
-  }
-  for (let i = 0; i < 12; i++) {
-    dummy.position.set(
-      (i % 2 ? 1 : -1) * (8 + Math.sin(i) * 1.5),
-      0,
-      6 - i * 8,
-    );
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    huts.setMatrixAt(i, dummy.matrix);
-  }
-  const track = new Part();
-  for (let i = 0; i < 24; i++) {
-    const side = i % 2 ? 1 : -1;
-    track.tube(0x277ead, side * 4.8, 0.46, -i * 4.5, 0.04, 0.04, 0.93);
-    track.box(
-      i % 4 < 2 ? 0xf05728 : 0x196bb1,
-      side * 5.09,
-      0.92,
-      -i * 4.5,
-      0.64,
-      0.405,
-      0.045,
-    );
-  }
-  for (let i = 0; i < 235; i++)
-    track.box(
-      i % 3 ? 0xf3faff : 0xb7d2ec,
-      Math.sin(i * 142) * 7,
-      0.009,
-      -i * 0.45,
-      0.028,
-      0.008,
-      0.24 + (i % 7) * 0.23,
-      0,
-    );
-  for (let n = 0; n < 10; n++) {
-    const side = n % 2 ? 1 : -1;
-    track.ball(
-      0xc9dff4,
-      side * (15 + Math.sin(n) * 1.5),
-      -0.7,
-      -n * 11,
-      9,
-      2.4 + Math.sin(n * 3),
-      13,
-    );
-  }
-  const flags = track.mesh();
-  const chunks = [0, 1].map(() => {
-    const group = new T.Group(),
-      trees = forest.clone(),
-      houses = huts.clone();
-    group.add(trees, houses, flags.clone());
-    scene.add(group);
-    return { group, trees, houses };
-  });
-  forest.dispose();
-  huts.dispose();
   const lift = new T.Group();
   for (const side of [-1, 1]) {
     p.tube(0x465b72, side * 10, 3.8, 0, 0.14, 0.27, 7.6);
@@ -191,14 +118,17 @@ export function world(canvas: HTMLCanvasElement) {
   p.box(0xe4f6ff, 0, 6.66, 0, 2.5, 0.18, 1.62);
   const gondola = p.mesh();
   lift.add(gondola);
+  const cargo = prop("beer");
+  cargo.scale.setScalar(2.8);
+  lift.add(cargo);
   scene.add(lift);
   const courier = prop("courier");
   scene.add(courier);
   const gates = [
-    sign("ДАНЯ   /   B15", "#096d97"),
-    sign("ПИВНОЙ СЛАЛОМ", "#DB5121"),
-    sign("БАР   •   100 М", "#bb3425"),
-    sign("СТРАХОВКА   •   ДАНЕ ОТКАЗАНО", "#54329b"),
+    sign("ПИВНАЯ ПОЛЯНА", "#096d97"),
+    sign("ДАНИЛЬСКОЕ 🍺", "#DB5121"),
+    sign("ПОСЛЕДНЯЯ И ДОМОЙ", "#bb3425"),
+    sign("БАР  •  24/7", "#54329b"),
   ];
   for (const gate of gates) scene.add(gate);
   const rampPart = new Part();
@@ -234,6 +164,14 @@ export function world(canvas: HTMLCanvasElement) {
     }),
   );
   scene.add(snow);
+  const track = new T.PlaneGeometry(1, 1, 1, 20);
+  const groove = new T.Mesh(
+    track,
+    new T.MeshBasicMaterial({ color: 0xacc7e0, side: T.DoubleSide }),
+  );
+  groove.frustumCulled = false;
+  scene.add(groove);
+  const history: { d: number; x: number }[] = [];
   const trail = new T.InstancedMesh(
     new T.SphereGeometry(0.052, 4, 3),
     new T.MeshBasicMaterial({ color: 0xffffff }),
@@ -241,64 +179,130 @@ export function world(canvas: HTMLCanvasElement) {
   );
   scene.add(trail);
   trail.frustumCulled = false;
-  let lastZ = 0;
-  function render(
-    t: number,
-    d: number,
-    x: number,
-    turn: number,
-    idle: number,
-    items: { kind: Kind; z: number; x: number }[],
-    shake: number,
-  ) {
-    const waiting = t < 0;
+  const shield = new T.Mesh(
+    new T.SphereGeometry(1.37, 24, 16),
+    new T.MeshBasicMaterial({
+      color: 0x50ffa3,
+      transparent: true,
+      opacity: 0.23,
+      depthWrite: false,
+      side: T.BackSide,
+    }),
+  );
+  scene.add(shield);
+  const dayFog = fog.color.clone(),
+    sunsetFog = new T.Color(0xffcfba);
+  const sunsetLight = new T.Color(0xffa476);
+  const release = new T.Euler(0.24, 0.75, 0.28),
+    offsetRotation = new T.Quaternion();
+  const focus = new T.Vector3(),
+    offset = new T.Vector3(),
+    inverse = new T.Quaternion();
+  let lastZ = 0,
+    follow = 0,
+    zoom = 0,
+    previousTime = 0;
+  function render(run: Run, waiting: boolean, idle: number) {
+    const { meters: d, x, turn, items, guard, boost } = run;
+    const shake = run.impact * 0.14;
+    const t = waiting ? -1 : run.time;
     const front = waiting ? 1 : 1 - T.MathUtils.smoothstep(t, 0, 3.8);
     const smallJump = T.MathUtils.clamp((t - 44) / 1.4, 0, 1);
     const hop = 4 * smallJump * (1 - smallJump);
-    const jump = T.MathUtils.clamp((t - 83) / 4, 0, 1);
+    const smooth = T.MathUtils.smoothstep;
+    const phase = T.MathUtils.clamp((t - 83) / 4, 0, 1);
+    const jump =
+      phase + (0.44 * Math.sin(2 * Math.PI * phase)) / (2 * Math.PI * 0.56);
     const landing = 4 * jump * (1 - jump);
     const air =
       hop * 1.1 +
       (t > 43.5 && t < 44 ? (t - 43.5) * 1.5 : 0) +
       (t >= 44 ? 0.75 * (1 - smallJump) : 0) +
-      landing * 3.1 +
+      landing * 4.25 +
       (t > 82.4 && t < 83 ? (t - 82.4) * 2.5 : 0) +
       (t >= 83 ? 1.5 * (1 - jump) : 0);
-    const twist = T.MathUtils.smoothstep(jump, 0, 1);
-    player.root.position.set(x, air, 0);
-    player.pose(turn, idle, front, landing);
-    player.root.rotation.y += twist * Math.PI * 2 + hop * 0.86;
-    player.root.rotation.x = twist * Math.PI * 2;
-    player.root.rotation.z += T.MathUtils.smoothstep(t, 86.05, 87) * 1.62;
-    const loose = T.MathUtils.smoothstep(t, 85.3, 87);
-    player.board.position.set(-loose * 1.7, -loose * 0.64, loose);
-    player.board.rotation.z = loose * 2;
+    const orbit = smooth(t, 83, 85.3);
+    const fall = smooth(t, 85.85, 87);
+    const loose = Math.max(0, Math.min(1, (t - 84.8) / 2.2));
+    player.root.position.set(x, air + fall * 0.45, 0);
+    player.pose(run, waiting ? idle : t, front, landing + hop);
+    player.root.rotation.y += hop * 0.86 - orbit * 1.52;
+    player.root.rotation.x = 0.24 * landing - fall * 1.47;
+    player.root.rotation.z += 0.28 * landing - 0.76 * fall;
+    // Once released, the board keeps its own trajectory as the rider rolls.
+    inverse.copy(player.root.quaternion).invert();
+    player.board.position
+      .set(-loose * 2.2, loose * (3.3 * loose - 1.4), loose * 3.35)
+      .applyQuaternion(inverse);
+    player.board.rotation.set(loose * 3.4, loose * 2.7, -loose * 4.6);
+    if (loose > 0)
+      player.board.quaternion
+        .premultiply(offsetRotation.setFromEuler(release))
+        .premultiply(inverse);
+    const tipsy = reduced.matches
+      ? 0
+      : smooth(run.drinks, 2, 8) * (1 - smooth(t, 79, 82));
+    haze.opacity = 0.26 * tipsy * smooth(Math.sin(t * 1.38), 0.53, 1);
+    echo.visible = haze.opacity > 0.005;
+    if (echo.visible) {
+      player.root.updateMatrixWorld();
+      echo.position.x = 0.21 * tipsy;
+      for (const { part, copy } of copies) {
+        copy.visible = part.visible;
+        copy.matrix.copy(part.matrixWorld);
+        copy.matrixWorldNeedsUpdate = true;
+      }
+    }
     shadow.position.x = x;
+    shadow.rotation.x = -Math.PI / 2 - 0.065 + 0.043 * Math.cos(d / 18);
+    if (waiting || air > 0.1 || d < lastZ) history.length = 0;
+    else if (!history.length || d - history[0].d >= 0.12) {
+      history.unshift({ d, x });
+      if (history.length > 21) history.pop();
+    }
+    groove.visible = history.length > 1;
+    if (groove.visible) {
+      const attr = track.attributes.position;
+      for (let i = 0; i < 21; i++) {
+        const point = history[Math.min(i, history.length - 1)];
+        const z = d - point.d,
+          y = height(d, z) + 0.018,
+          center = point.x + bend(d, z);
+        const width = 0.12 * (1 - i / 20);
+        attr.setXYZ(2 * i, center - width, y, z);
+        attr.setXYZ(2 * i + 1, center + width, y, z);
+      }
+      attr.needsUpdate = true;
+    }
     shadow.scale.set(1.16 + air * 0.12, 0.51, 1);
     shadow.material.opacity = 0.35 / (air + 1);
     const dz = Math.max(0, d - lastZ);
     lastZ = d;
-    for (const [index, c] of chunks.entries()) {
-      c.group.position.z = ((d + index * 108 + 91) % 216) - 91;
-      c.houses.visible = t > 51 && t < 73;
-      c.trees.scale.x =
-        1 +
-        0.8 * T.MathUtils.smoothstep(t, 46, 53) -
-        0.8 * T.MathUtils.smoothstep(t, 72, 78);
+    const dusk = T.MathUtils.smoothstep(t, 61, 80);
+    horizon.update(dusk);
+    fog.color.copy(dayFog).lerp(sunsetFog, dusk);
+    light.color.set(0xffefd6).lerp(sunsetLight, dusk);
+    piste(d, idle, dusk);
+    crowd(d, t);
+    shield.visible = guard > 0.8 || (guard > 0 && Math.sin(t * 22) > 0);
+    shield.position.set(x, air + 1, 0);
+    function onTrack(obj: T.Object3D, z: number, lane = 0) {
+      obj.position.set(bend(d, z) + lane, height(d, z), z);
     }
     for (const [i, g] of gates.entries()) {
-      const time = [9, 27, 76, 67][i];
-      g.position.z = (t - time) * 12;
-      g.visible = !waiting && Math.abs(t - time) < 6;
+      const time = [9, 27, 65, 50][i];
+      onTrack(g, (t - time) * 12);
+      g.visible = !waiting && t > time - 6 && t < time + 0.16;
     }
     lift.visible = t > 34 && t < 43;
-    lift.position.z = (t - 42) * 12;
+    onTrack(lift, (t - 42) * 12);
     gondola.position.x = (t - 39) * -3;
+    cargo.position.set(gondola.position.x + 5.4, 5.1, 0);
     courier.visible = t > 31 && t < 39;
-    courier.position.set((t - 35) * 2.7, 0, (t - 35) * 10);
-    ramp.visible = (t > 38 && t < 45) || (t > 77 && t < 84);
+    onTrack(courier, (t - 35) * 8, (t - 34) * 3);
+    ramp.visible = (t > 38 && t < 45) || (t > 77 && t < 83.16);
     ramp.scale.y = t < 50 ? 0.5 : 1;
-    ramp.position.z = (t - (t < 50 ? 44 : 83)) * 12 + 3;
+    onTrack(ramp, (t - (t < 50 ? 44 : 83)) * 12 + 3);
     for (const [i, mesh] of objects.entries()) {
       const item = items[i];
       const spot = spots[i];
@@ -309,13 +313,13 @@ export function world(canvas: HTMLCanvasElement) {
       mesh.geometry = model.geometry;
       mesh.material = model.material;
       const pickup = item.kind !== "rock" && item.kind !== "tree";
-      spot.position.set(item.x, 0.024, item.z);
+      onTrack(spot, item.z, item.x);
+      spot.position.y += 0.04;
+      spot.rotation.x =
+        -Math.PI / 2 - 0.065 + 0.043 * Math.cos((d - item.z) / 18);
       spot.scale.setScalar(pickup ? 0.45 : 0.83);
-      mesh.position.set(
-        item.x,
-        pickup ? 0.45 + 0.085 * Math.sin(idle * 4 + i) : 0,
-        item.z,
-      );
+      onTrack(mesh, item.z, item.x);
+      if (pickup) mesh.position.y += 0.45 + 0.085 * Math.sin(idle * 4 + i);
       mesh.rotation.y = pickup ? Math.sin(idle * 2 + i) * 0.7 : 0;
     }
     for (let i = 0; i < flakes.length; i += 3) {
@@ -336,24 +340,45 @@ export function world(canvas: HTMLCanvasElement) {
       trail.setMatrixAt(i, dummy.matrix);
     }
     trail.instanceMatrix.needsUpdate = true;
-    const radius = 7.15 - front * 1.79 + Math.max(0, 0.54 - camera.aspect) * 4;
+    const dt = Math.max(0, t - previousTime);
+    previousTime = t;
+    follow = t <= 0 ? x : T.MathUtils.damp(follow, x, 8, dt);
+    zoom = T.MathUtils.damp(zoom, boost > 0 ? 1 : 0, 5, dt);
+    const radius =
+      7.15 + zoom * 0.75 - front * 1.79 + Math.max(0, 0.54 - camera.aspect) * 4;
     camera.position.set(
-      x * 0.89 +
+      follow * 0.85 +
         front * Math.sin(idle * 0.72) * 0.75 +
         shake * Math.sin(idle * 71),
       4.12 - front * 2.76 + air * 0.7,
       radius,
     );
     camera.lookAt(
-      x * 0.95,
+      x * 0.95 + bend(d, -14) * 0.23,
       1.88 + air * 0.75 - front * 0.44,
       -2.15 * (1 - front),
     );
-    camera.rotation.z = -turn * 0.048;
+    if (t > 83) {
+      const angle = orbit * (reduced.matches ? 0.32 : 1.55);
+      const distance = radius - 1.68 * orbit + fall * 0.75;
+      camera.position.set(
+        x + Math.sin(angle) * distance,
+        air + 4.12 - 2.92 * orbit + fall * 0.75,
+        Math.cos(angle) * distance,
+      );
+      offset
+        .set(0, 1, 0)
+        .applyQuaternion(player.root.quaternion)
+        .add(player.root.position);
+      focus.set(x, air + 1.88, -2.15).lerp(offset, smooth(t, 83, 84.36));
+      camera.lookAt(focus);
+    }
+    camera.rotateZ(-turn * 0.048 + tipsy * 0.023 * Math.sin(t * 2.33));
     renderer.render(scene, camera);
   }
   function dispose() {
     observer.disconnect();
+    horizon.dispose();
     const gs = new Set<T.BufferGeometry>(),
       ms = new Set<T.Material>();
     function collect(o: T.Object3D) {

@@ -2,7 +2,6 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  /* The ad layer is click-through; the show must take taps again. */
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -43,11 +42,11 @@
 .skip {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 10px);
-  right: 10px;
+  left: 10px;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 2px solid #171114;
   border-radius: 50%;

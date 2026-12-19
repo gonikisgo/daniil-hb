@@ -13,10 +13,15 @@
   -webkit-user-select: none;
   font-family: Tahoma, Verdana, "MS Sans Serif", system-ui, sans-serif;
 }
+.layer[data-blocked="true"] {
+  pointer-events: auto;
+  background: rgb(0 0 0 / 28%);
+}
 .ad {
   position: absolute;
   pointer-events: auto;
   filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.4));
+  max-width: calc(100% - 14px);
   animation: pop-in 0.4s ease-out both;
 }
 /* Window sizes so the swarm reads as assorted popups; the big ones cover the
@@ -65,13 +70,14 @@
 .winbtns {
   display: flex;
   gap: 2px;
+  align-items: center;
   flex: none;
 }
 .winbtn {
   display: grid;
   place-items: center;
-  width: 17px;
-  height: 15px;
+  width: 20px;
+  height: 24px;
   padding: 0;
   border: 1px solid;
   border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
@@ -84,6 +90,13 @@
   cursor: default;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.winbtn[data-ad] {
+  width: 44px;
+  height: 44px;
+  color: white;
+  font-size: 19px;
+  background: #b72420;
 }
 button.winbtn {
   cursor: pointer;
@@ -239,4 +252,12 @@ button.winbtn {
   .cta {
     animation: none;
   }
+}
+.layer[data-paused="true"] .ad,
+.layer[data-paused="true"] .win,
+.layer[data-paused="true"] .cta {
+  animation-play-state: paused;
+}
+.ad[inert] {
+  visibility: hidden;
 }
