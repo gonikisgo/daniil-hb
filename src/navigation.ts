@@ -102,7 +102,8 @@ export function saveRound(round: number) {
 // A fresh URL open is a "navigate"; reloads and back/forward are not. The
 // birthday card must greet fresh opens, while resume still wins on reload.
 function freshNavigate(): boolean {
-  const [entry] = performance.getEntriesByType(
+  // Inside the desktop phone frame only the outer page knows about reloads.
+  const [entry] = window.parent.performance.getEntriesByType(
     "navigation",
   ) as PerformanceNavigationTiming[];
   return entry?.type === "navigate";

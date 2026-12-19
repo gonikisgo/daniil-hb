@@ -207,6 +207,9 @@
   background-size: auto 100%;
   animation: drift 62s infinite linear;
   opacity: 0.72;
+  /* Set every frame by Flight.tsx: the clouds swell up as the plane sinks. */
+  scale: calc(1 + var(--dive, 0) * 2.4);
+  transform-origin: bottom;
 }
 .clouds:nth-child(2) {
   height: 43dvh;
@@ -248,6 +251,19 @@
   animation:
     approach 2.2s 2.13s both,
     soar 5s 4.33s infinite alternate ease-in-out;
+}
+.voucher {
+  position: absolute;
+  max-width: 94vw;
+  max-height: 94dvh;
+  z-index: 4;
+  animation: land 1.6s 11s both ease-out;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
 }
 @keyframes approach {
   0% {
@@ -307,6 +323,9 @@
   .sky,
   .fallback {
     animation: fade 0.5s 2.13s both;
+  }
+  .voucher {
+    animation: fade 0.5s 7s both;
   }
   @keyframes fade {
     from {

@@ -45,3 +45,29 @@ test("the last ad replaces ordinary spam after four results, then allows a repla
   await page.getByRole("button", { name: "Назад" }).tap();
   await expect(replay).toBeVisible();
 });
+
+test("the flight lands on the voucher", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await page.evaluate(() => {
+    const visited = ["slot", "gym", "sleep", "slope"];
+    localStorage.setItem(
+      "daniil-hb.progress.v1",
+      JSON.stringify({
+        run: 85,
+        started: true,
+        last: "home",
+        visited,
+        completed: visited,
+      }),
+    );
+    history.replaceState({ run: 85, page: "home", depth: 0 }, "");
+  });
+  await page.reload();
+  const texture = page.waitForResponse(/voucher\/voucher\.webp$/);
+  await page.getByRole("button", { name: /ЗАБРАТЬ ПРИЗ/ }).tap();
+  expect((await texture).ok()).toBe(true);
+  await expect(page.getByRole("img", { name: /Pilotem na/ })).toBeVisible({
+    timeout: 20_000,
+  });
+});

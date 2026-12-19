@@ -145,9 +145,9 @@ test("the trap window plays its own fullscreen show", async ({ page }) => {
   await expect(page.getByLabel("Прогресс и настройки")).toBeVisible();
   await page.goForward();
   await expect(show).toBeVisible();
-  // Skipping ends the show early.
-  await page.getByRole("button", { name: "Пропустить" }).click();
-  await expect(show).toHaveCount(0);
+  // No close button: the show runs its full ten seconds.
+  await expect(show.getByRole("button")).toHaveCount(0);
+  await expect(show).toHaveCount(0, { timeout: 12000 });
   await expect(rick).toHaveCount(0);
   await expect(page.locator("[data-spam]")).toHaveCount(INITIAL_COUNT - 1);
 });

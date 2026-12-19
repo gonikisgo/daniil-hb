@@ -39,26 +39,6 @@
   font-size: 10px;
   opacity: 0.85;
 }
-.skip {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 10px);
-  left: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 2px solid #171114;
-  border-radius: 50%;
-  background: #fff;
-  color: #171114;
-  font:
-    800 15px / 1 system-ui,
-    sans-serif;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
 @keyframes strobe {
   0%,
   49% {

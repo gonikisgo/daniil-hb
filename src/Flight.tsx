@@ -33,6 +33,9 @@ const shards = boundary.map(([x, y], i) => {
   } as CSSProperties;
 });
 
+const VOUCHER =
+  "Подарочный ваучер «Pilotem na zkoušku 45 min» для Daniil Klimenko";
+
 function Reply() {
   return (
     <>
@@ -53,9 +56,11 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const [tools, setTools] = useState(false);
   const [muted, setMuted] = useState(false);
   const [fallback, setFallback] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
+  const audio = useRef<ReturnType<typeof engine>>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const sky = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
+  const [landed, setLanded] = useState(false);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     if (flying) return;
@@ -78,15 +83,25 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     const start = performance.now();
     const el = canvas.current;
     void import("./flightWorld")
-      .then(({ flightWorld }) => {
+      .then(({ flightWorld, TOUCHDOWN, PARKED, LANDED }) => {
         if (closed || !el) return;
-        view = flightWorld(el);
+        view = flightWorld(el, mediaUrl("voucher/voucher.webp"));
         const scene = view;
+        let last = 0;
         function render(now: number) {
           if (closed) return;
           const time = (now - start) / 1000 - 2.13;
-          if (time >= 0) scene.draw(time, reduced);
-          if (!reduced || time < 0) frame = requestAnimationFrame(render);
+          // Reduced motion gets two stills: the flight, then the voucher.
+          const shown = reduced ? (time < 5 ? 7 : LANDED) : time;
+          if (time >= 0) {
+            scene.draw(shown);
+            sky.current?.style.setProperty("--dive", `${scene.dive(shown)}`);
+            if (last < TOUCHDOWN && shown >= TOUCHDOWN) audio.current?.touch();
+            if (last < PARKED && shown >= PARKED) audio.current?.stop();
+            if (last < LANDED && shown >= LANDED) setLanded(true);
+            last = shown;
+          }
+          frame = requestAnimationFrame(render);
         }
         frame = requestAnimationFrame(render);
       })
@@ -103,7 +118,7 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     if (!flying) return;
     if (!audio.current) setMuted(true);
     const visibility = () => {
-      const ctx = audio.current;
+      const ctx = audio.current?.ctx;
       if (!ctx) return;
       if (document.hidden) void ctx.suspend().catch(() => {});
       else if (!muted) void ctx.resume().catch(() => {});
@@ -114,7 +129,7 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   useEffect(
     () => () => {
       clearTimeout(timer.current);
-      void audio.current?.close();
+      void audio.current?.ctx.close();
       audio.current = null;
     },
     [],
@@ -135,7 +150,7 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     <div className={styles.layer} data-flying={flying} data-visible={visible}>
       {flying && (
         <>
-          <div className={styles.sky} aria-hidden="true">
+          <div ref={sky} className={styles.sky} aria-hidden="true">
             <div className={styles.clouds} />
             <div className={styles.clouds} />
             <div className={styles.clouds} />
@@ -150,13 +165,24 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         </>
       )}
       {flying && fallback && (
-        <img
-          className={styles.fallback}
-          src={mediaUrl("flight-plane.webp")}
-          alt="Бело-красный самолёт"
-        />
+        <>
+          <img
+            className={styles.fallback}
+            src={mediaUrl("flight-plane.webp")}
+            alt="Бело-красный самолёт"
+          />
+          <img
+            className={styles.voucher}
+            src={mediaUrl("voucher/voucher.webp")}
+            alt={VOUCHER}
+          />
+        </>
       )}
-      <canvas ref={canvas} aria-label="Полёт над облаками" />
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={landed ? VOUCHER : "Полёт над облаками"}
+      />
       {flying ? (
         <>
           <div className={styles.breaking} aria-hidden="true">
@@ -180,9 +206,9 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                 onClick={() => {
                   controls();
                   if (muted) {
-                    audio.current ??= engine();
-                    void audio.current?.resume().catch(() => {});
-                  } else void audio.current?.suspend().catch(() => {});
+                    if (!landed) audio.current ??= engine();
+                    void audio.current?.ctx.resume().catch(() => {});
+                  } else void audio.current?.ctx.suspend().catch(() => {});
                   setMuted(!muted);
                 }}
                 aria-label={muted ? "Включить звук" : "Выключить звук"}

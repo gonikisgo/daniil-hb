@@ -48,14 +48,6 @@ export function RickRoll({
       <p className={styles.title}>NEVER GONNA GIVE YOU UP</p>
       <p className={styles.line}>{LINES[stage]}</p>
       <p className={styles.fine}>это был рикролл без авторских прав</p>
-      <button
-        type="button"
-        className={styles.skip}
-        aria-label="Пропустить"
-        onClick={() => done.current()}
-      >
-        ✕
-      </button>
     </div>
   );
 }

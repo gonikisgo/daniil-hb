@@ -45,7 +45,24 @@ export function engine() {
     snap.gain.exponentialRampToValueAtTime(0.0001, now + 2.63);
     noise.connect(snap).connect(ctx.destination);
     void ctx.resume().catch(() => {});
-    return ctx;
+    return {
+      ctx,
+      /** A short tyre chirp as the wheels meet the ground. */
+      touch() {
+        const hit = ctx.createGain();
+        const at = ctx.currentTime;
+        hit.gain.setValueAtTime(0.1, at);
+        hit.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+        noise.connect(hit).connect(ctx.destination);
+      },
+      /** Let the engine wind down after the aircraft has parked. */
+      stop() {
+        const at = ctx.currentTime;
+        main.gain.cancelScheduledValues(at);
+        main.gain.setValueAtTime(0.095, at);
+        main.gain.exponentialRampToValueAtTime(0.0001, at + 2.4);
+      },
+    };
   } catch {
     return null;
   }

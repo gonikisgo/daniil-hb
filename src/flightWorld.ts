@@ -220,22 +220,189 @@ function aircraft() {
   return { body, rotor };
 }
 
-export function flightWorld(canvas: HTMLCanvasElement) {
+const HAZE = 0xe4f0fa;
+// Scene clock in seconds. The world swaps inside the clouds at `cut`.
+const CUT = 11;
+export const TOUCHDOWN = CUT + 3.6;
+export const PARKED = TOUCHDOWN + 3.4;
+const RISE = PARKED - 0.7;
+export const LANDED = RISE + 4.6;
+
+// The voucher card lies flat at the origin, its top edge pointing to -z.
+const CARD_W = 48;
+const CARD_H = 70;
+const PARK = new T.Vector3(-0.4, 1.09, 0.35);
+const ROLL = 24;
+const SPEED = (2 * ROLL) / (PARKED - TOUCHDOWN);
+
+function canvasTexture(
+  size: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+) {
+  const el = document.createElement("canvas");
+  el.width = el.height = size;
+  const ctx = el.getContext("2d");
+  if (ctx) paint(ctx);
+  const map = new T.CanvasTexture(el);
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+
+function landingField(voucherUrl: string, anisotropy: number) {
+  const field = new T.Group();
+  const flat = (w: number, h: number, m: T.Material, y: number) => {
+    const o = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), m);
+    o.position.y = y;
+    field.add(o);
+    return o;
+  };
+  const snow = canvasTexture(256, (ctx) => {
+    ctx.fillStyle = "#e3edf6";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 46; i++) {
+      ctx.fillStyle = i % 2 ? "#d3e1ee55" : "#f6faff66";
+      ctx.beginPath();
+      const x = 30 + ((i * 83) % 196);
+      const y = 30 + ((i * 47) % 196);
+      ctx.ellipse(x, y, 6 + (i % 5) * 4, 3 + (i % 4) * 2, i, 0, 7);
+      ctx.fill();
+    }
+  });
+  snow.wrapS = snow.wrapT = T.RepeatWrapping;
+  snow.repeat.set(50, 50);
+  snow.anisotropy = anisotropy;
+  flat(1400, 1400, new T.MeshBasicMaterial({ map: snow }), -0.12);
+  const soft = canvasTexture(256, (ctx) => {
+    // Only the shadow of an off-canvas square lands here; Safari lacks filter.
+    ctx.shadowColor = "#2b4766";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetX = 300;
+    ctx.fillRect(24 - 300, 24, 208, 208);
+  });
+  const under = new T.MeshBasicMaterial({ map: soft, transparent: true });
+  flat(CARD_W * 1.2, CARD_H * 1.14, under, -0.06);
+  const map = new T.TextureLoader().load(voucherUrl);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = anisotropy;
+  const card = new T.MeshBasicMaterial({ map, transparent: true });
+  flat(CARD_W, CARD_H, card, 0).renderOrder = 1;
+  const shade = flat(
+    160,
+    260,
+    new T.ShadowMaterial({ color: 0x14304f, opacity: 0.34 }),
+    0.04,
+  );
+  shade.receiveShadow = true;
+  shade.renderOrder = 2;
+  // Trees keep clear of the card and of the approach path.
+  const spots: number[][] = [];
+  for (let i = 0; spots.length < 260; i++) {
+    const x = (((i * 0.618034) % 1) - 0.5) * 230;
+    const z = 125 - ((i * 0.754878) % 1) * 330;
+    const overCard = Math.abs(x) < 31 && Math.abs(z) < 43;
+    if (!overCard && !(z > 0 && Math.abs(x) < 17)) spots.push([x, z]);
+  }
+  const trees = new T.InstancedMesh(
+    new T.ConeGeometry(1.5, 5, 7).translate(0, 2.5, 0),
+    new T.MeshLambertMaterial({ color: 0x47705f }),
+    spots.length,
+  );
+  const caps = new T.InstancedMesh(
+    new T.ConeGeometry(0.95, 2.9, 7).translate(0, 3.75, 0),
+    new T.MeshLambertMaterial({ color: 0xf4f9ff }),
+    spots.length,
+  );
+  const spot = new T.Object3D();
+  spots.forEach(([x, z], i) => {
+    spot.position.set(x, -0.1, z);
+    spot.scale.setScalar(0.65 + ((i * 7) % 10) / 14);
+    spot.updateMatrix();
+    trees.setMatrixAt(i, spot.matrix);
+    caps.setMatrixAt(i, spot.matrix);
+  });
+  field.add(trees, caps);
+  const dome = new T.SphereGeometry(420, 32, 24);
+  const low = new T.Color(HAZE);
+  const high = new T.Color(0x3d94d6);
+  const heights = dome.getAttribute("position");
+  const tints: number[] = [];
+  for (let i = 0; i < heights.count; i++) {
+    const up = T.MathUtils.smoothstep(heights.getY(i) / 420, 0.02, 0.5);
+    tints.push(...low.clone().lerp(high, up).toArray());
+  }
+  dome.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+  field.add(
+    new T.Mesh(
+      dome,
+      new T.MeshBasicMaterial({
+        vertexColors: true,
+        side: T.BackSide,
+        fog: false,
+        depthWrite: false,
+      }),
+    ),
+  );
+  return {
+    field,
+    /** The card stays under the snow until the camera climbs, 0 to 1. */
+    uncover(amount: number) {
+      card.opacity = amount;
+      under.opacity = amount * 0.42;
+    },
+  };
+}
+
+export function flightWorld(canvas: HTMLCanvasElement, voucherUrl: string) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
     antialias: true,
   });
+  renderer.shadowMap.enabled = true;
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(42, 1, 0.1, 80);
+  const fog = new T.Fog(HAZE, 40, 150);
+  const camera = new T.PerspectiveCamera(42, 1, 0.5, 900);
   const { body, rotor } = aircraft();
+  body.traverse((o) => {
+    if (o instanceof T.Mesh) o.castShadow = !o.material.transparent;
+  });
   scene.add(body, new T.HemisphereLight(0xfffaff, 0x88afdf, 1.68));
   const sun = new T.DirectionalLight(0xffebce, 2.42);
   sun.position.set(4, 6, 3);
-  scene.add(sun);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -7,
+    right: 7,
+    top: 7,
+    bottom: -7,
+    near: 1,
+    far: 60,
+  });
+  scene.add(sun, sun.target);
   const sky = new T.DirectionalLight(0xbde6ff, 1.67);
   sky.position.set(-2, 3, -4);
   scene.add(sky);
+  const { field, uncover } = landingField(
+    voucherUrl,
+    renderer.capabilities.getMaxAnisotropy(),
+  );
+  field.visible = false;
+  // A white sheet in front of the lens hides the swap inside the clouds.
+  const veil = new T.Mesh(
+    new T.PlaneGeometry(9, 9),
+    new T.MeshBasicMaterial({
+      color: 0xf3f9ff,
+      transparent: true,
+      depthTest: false,
+      fog: false,
+    }),
+  );
+  veil.position.z = -1;
+  veil.renderOrder = 99;
+  camera.add(veil);
+  scene.add(field, camera);
+  const focus = new T.Vector3();
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -248,37 +415,107 @@ export function flightWorld(canvas: HTMLCanvasElement) {
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  const { smoothstep, smootherstep, lerp } = T.MathUtils;
+
+  function cruising(t: number, unit: number) {
+    const enter = smoothstep(t, 0, 0.74);
+    const turn = smoothstep(t, 0.44, 3.38);
+    const cruise = Math.max(0, t - 3.38);
+    const dive = smoothstep(t, CUT - 2.6, CUT);
+    camera.position.set(0, 0, (13.2 - 6 * enter + 2.35 * turn) / unit);
+    camera.rotation.set(0, 0, 0);
+    body.scale.setScalar(0.35 + enter * 0.65);
+    body.rotation.order = "ZYX";
+    body.rotation.y = -1.52 + turn * (0.91 + 0.1 * Math.sin(cruise * 0.32));
+    body.rotation.x = 0.02 + turn * (0.435 + 0.125 * Math.sin(cruise * 0.61));
+    body.rotation.z =
+      0.12 + turn * (0.072 + 0.035 * Math.sin(cruise * 0.77)) - 0.42 * dive;
+    body.position.set(
+      0.43 * turn + 0.21 * Math.sin(cruise * 0.54),
+      0.12 * Math.sin(cruise * 0.8) + 0.21 * turn - 1.1 * dive,
+      0,
+    );
+  }
+
+  function landing(t: number, unit: number) {
+    const air = Math.min(1, (t - CUT) / (TOUCHDOWN - CUT));
+    const roll = T.MathUtils.clamp(t - TOUCHDOWN, 0, PARKED - TOUCHDOWN);
+    const left = PARKED - TOUCHDOWN - roll;
+    const rest = (SPEED * left * left) / (2 * (PARKED - TOUCHDOWN));
+    const aloft = 1 - air;
+    body.scale.setScalar(1);
+    body.position.set(
+      PARK.x + Math.sin(aloft * 5) * aloft * 1.6,
+      PARK.y + 13 * aloft * aloft,
+      PARK.z + rest + SPEED * Math.max(0, TOUCHDOWN - t),
+    );
+    // Nose down on the glide, flare before contact, then settle on three wheels.
+    const flare =
+      smoothstep(air, 0.45, 0.95) * (1 - smoothstep(roll, 0.15, 1.2));
+    body.rotation.order = "YZX";
+    body.rotation.set(
+      Math.sin(aloft * 6) * 0.16 * aloft,
+      Math.PI / 2,
+      -0.13 * (1 - smoothstep(air, 0.2, 0.8)) + 0.11 * flare,
+    );
+    const rise = smootherstep(t, RISE, LANDED);
+    uncover(smoothstep(rise, 0.12, 0.6));
+    const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const fit = Math.max(
+      (CARD_W * 1.07) / (2 * half * camera.aspect),
+      (CARD_H * 1.07) / (2 * half),
+    );
+    const near = 10.5 / unit;
+    const distance = near * (fit / near) ** rise;
+    const around = lerp(0.95, 0.5, smoothstep(t, CUT, PARKED)) * (1 - rise);
+    const above = lerp(0.16, Math.PI / 2 - 0.0005, rise);
+    focus.copy(body.position).lerp(new T.Vector3(), rise);
+    camera.position
+      .set(
+        Math.sin(around) * Math.cos(above),
+        Math.sin(above),
+        Math.cos(around) * Math.cos(above),
+      )
+      .multiplyScalar(distance)
+      .add(focus);
+    camera.lookAt(focus);
+    fog.near = distance + 25;
+    fog.far = distance + 150;
+  }
+
   return {
-    draw(time: number, reduced: boolean) {
-      const t = reduced ? 10 : time;
-      const enter = T.MathUtils.smoothstep(t, 0, 0.74);
-      const turn = T.MathUtils.smoothstep(t, 0.44, 3.38);
-      const cruise = Math.max(0, t - 3.38);
+    draw(time: number) {
       const unit = Math.min(0.91, camera.aspect);
-      const distance = (13.2 - 6 * enter + 2.35 * turn) / unit;
-      camera.position.z = distance;
-      const scale = 0.35 + enter * 0.65;
-      body.scale.setScalar(scale);
-      body.rotation.order = "ZYX";
-      body.rotation.y = -1.52 + turn * (0.91 + 0.1 * Math.sin(cruise * 0.32));
-      body.rotation.x = 0.02 + turn * (0.435 + 0.125 * Math.sin(cruise * 0.61));
-      body.rotation.z = 0.12 + turn * (0.072 + 0.035 * Math.sin(cruise * 0.77));
-      body.position.set(
-        0.43 * turn + 0.21 * Math.sin(cruise * 0.54),
-        0.12 * Math.sin(cruise * 0.8) + 0.21 * turn,
-        0,
-      );
-      rotor.rotation.x = time * 58;
+      const grounded = time >= CUT;
+      field.visible = grounded;
+      scene.fog = grounded ? fog : null;
+      if (grounded) landing(time, unit);
+      else cruising(time, unit);
+      sun.target.position.copy(body.position);
+      sun.position.set(4, 6, 3).multiplyScalar(3.5).add(body.position);
+      veil.material.opacity =
+        smoothstep(time, CUT - 1.3, CUT - 0.15) *
+        (1 - smoothstep(time, CUT + 0.1, CUT + 1.2));
+      veil.visible = veil.material.opacity > 0;
+      // The propeller winds down over 2.4 s once the aircraft has stopped.
+      const spool = T.MathUtils.clamp(time - PARKED, 0, 2.4);
+      rotor.rotation.x =
+        58 * (Math.min(time, PARKED) + spool - (spool * spool) / 4.8);
       renderer.render(scene, camera);
     },
+    /** How far the aircraft has sunk into the clouds, 0 to 1. */
+    dive: (time: number) => smoothstep(time, CUT - 2.6, CUT),
     dispose() {
       observer.disconnect();
       scene.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose();
+          o.material.map?.dispose();
           o.material.dispose();
         }
+        if (o instanceof T.InstancedMesh) o.dispose();
       });
+      sun.dispose();
       renderer.dispose();
     },
   };
