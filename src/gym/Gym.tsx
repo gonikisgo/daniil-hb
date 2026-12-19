@@ -8,19 +8,10 @@ import {
 import { saveGymBest } from "../navigation";
 import { gymSound } from "./audio";
 import s from "./Gym.module.css";
-import { advance, createRun, drink, prompt, tap, weights } from "./run";
+import { advance, beerUp, createRun, drink, quips, tap, weights } from "./run";
 import { world } from "./world";
 
 type Phase = "intro" | "run" | "pause" | "result" | "error";
-
-const CONFETTI = Array.from({ length: 22 }, (_, i) => ({
-  left: `${((i * 41) % 97) + 1}%`,
-  delay: `${(i % 7) * 0.22}s`,
-  duration: `${2.1 + (i % 5) * 0.35}s`,
-  color: ["#ff8224", "#ffd04c", "#e8c2a8", "#9ad0a0", "#ff5f9e"][i % 5],
-  width: i % 3 ? 7 : 10,
-  height: i % 3 ? 12 : 7,
-}));
 
 export default function Gym({
   back,
@@ -34,13 +25,12 @@ export default function Gym({
   const run = useRef(createRun());
   const sound = useRef<ReturnType<typeof gymSound> | null>(null);
   const mode = useRef<Phase>("intro");
-  const beerSince = useRef(-1);
   const lift = useRef(0);
   const [phase, setPhase] = useState<Phase>("intro");
   const [, refresh] = useState(0);
   const [record, setRecord] = useState(best);
   const [mute, setMute] = useState(false);
-  const [chug, setChug] = useState(0);
+  const [beerCount, setBeerCount] = useState(0);
   const change = useCallback((next: Phase) => {
     mode.current = next;
     setPhase(next);
@@ -56,24 +46,25 @@ export default function Gym({
     }
     let frame = 0,
       last = performance.now(),
-      lastUI = 0,
-      wasUp = false;
+      lastUI = 0;
+    let clock = 0;
     function tick(now: number) {
       const dt = Math.max(0, Math.min(0.5, (now - last) / 1000));
       last = now;
       const state = mode.current;
       const r = run.current;
+      if (state !== "pause") clock += dt;
       if (state === "run") {
         // Unrack first: the bar leaves the hooks before any rep counts.
         if (lift.current < 1)
           lift.current = Math.min(1, lift.current + dt / 0.5);
         else
           for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
-            advance(r, Math.min(remaining, 1 / 60), (kind) =>
-              sound.current?.event(kind),
-            );
-        if (r.won) {
-          setRecord(saveGymBest(Math.round(r.time)));
+            advance(r, Math.min(remaining, 1 / 60), (kind) => {
+              sound.current?.event(kind);
+              if (kind === "rep" && r.time80) setRecord(saveGymBest(r.time80));
+            });
+        if (r.done) {
           change("result");
         }
         if (now - lastUI > 65) {
@@ -81,24 +72,16 @@ export default function Gym({
           refresh(now);
         }
       }
-      const up = r.beerUntil > r.time;
-      if (up && !wasUp) {
-        wasUp = true;
-        beerSince.current = now / 1000;
-      } else if (!up) {
-        wasUp = false;
-        beerSince.current = -1;
-      }
-      if (state !== "error" && view.current)
+      if (state !== "error" && state !== "pause" && view.current)
         view.current.render({
           progress: r.progress,
           weight: r.weight,
-          idle: now / 1000,
+          idle: clock,
           shake: r.shake,
-          beerUp: up,
-          beerT: beerSince.current < 0 ? 0 : now / 1000 - beerSince.current,
+          beerUp: beerUp(r),
+          ending: r.ending,
+          rest: r.failed ? 0 : r.rest,
           lift: lift.current,
-          won: r.won,
         });
       frame = requestAnimationFrame(tick);
     }
@@ -116,6 +99,7 @@ export default function Gym({
         !e.repeat
       ) {
         e.preventDefault();
+        if (run.current.rest || run.current.ending) return;
         tap(run.current);
         sound.current?.tap();
       }
@@ -142,7 +126,7 @@ export default function Gym({
     if (phase !== "pause") {
       run.current = createRun();
       lift.current = 0;
-      setChug(0);
+      setBeerCount(0);
     }
     change("run");
     if (!mute) {
@@ -155,13 +139,19 @@ export default function Gym({
     }
   }
   function press(e: PointerEvent<HTMLCanvasElement>) {
-    if (!e.isPrimary || phase !== "run") return;
+    if (
+      !e.isPrimary ||
+      phase !== "run" ||
+      run.current.rest ||
+      run.current.ending
+    )
+      return;
     const box = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - box.left) / box.width;
     const ny = (e.clientY - box.top) / box.height;
     if (view.current?.pickBeer(nx, ny) && drink(run.current)) {
       sound.current?.beer();
-      setChug((key) => key + 1);
+      setBeerCount((key) => key + 1);
     } else {
       tap(run.current);
       sound.current?.tap();
@@ -176,22 +166,14 @@ export default function Gym({
         aria-label="Зал: Даниил на скамье жмет штангу"
         onPointerDown={press}
       />
-      <div className={s.flash} aria-hidden="true" data-on={r.flash > 0} />
-      {chug > 0 && (
-        <b className={s.float} key={chug} aria-hidden="true">
-          +x2 протеин
-        </b>
-      )}
       <header>
         <button type="button" aria-label="Назад" onClick={back}>
           ‹
         </button>
-        {phase === "run" && (
-          <div>
-            {weights[r.weight]} КГ <small>реп {r.reps}</small>
-          </div>
-        )}
-        {phase === "run" ? (
+        <span>
+          ПОДВАЛ <em>№ 24</em>
+        </span>
+        {phase === "run" && !r.ending ? (
           <button
             type="button"
             aria-label="Пауза"
@@ -208,58 +190,116 @@ export default function Gym({
             aria-label={mute ? "Включить звук" : "Выключить звук"}
             onClick={() => {
               if (!mute) sound.current?.pause();
+              else if (phase === "run" || phase === "result")
+                sound.current?.resume();
               setMute(!mute);
             }}
           >
-            {mute ? "🔇" : "🔊"}
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M3 9H7L12 5V19L7 15H3Z" />
+              <path
+                d={
+                  mute
+                    ? "M16 9L22 15M22 9L16 15"
+                    : "M16 8Q20 12 16 16M19 5Q26 12 19 19"
+                }
+              />
+            </svg>
           </button>
         )}
       </header>
-      {phase === "run" && (
-        <div className={s.hud}>
-          <progress value={r.progress * 100} max={100} aria-label="Штанга" />
-          <div className={s.ladder}>
-            {weights.map((kg, i) => (
-              <i
-                key={kg}
-                data-state={
-                  i < r.weight ? "done" : i === r.weight ? "now" : "next"
-                }
-              >
-                {kg}
-              </i>
-            ))}
-          </div>
-          {prompt(r) && <p>{prompt(r)}</p>}
-        </div>
-      )}
-      {phase === "run" && r.time < 3.5 && <div className={s.mash}>ЖМИ!</div>}
       {phase === "intro" && (
         <>
           <div className={s.title}>
-            <strong>ДРУГ МЕЧТАЕТ О 100 КГ</strong>
             <h1>
-              Даниил жмёт
-              <br />
-              100 кг!
+              ЖИМ <i>100</i> КГ
             </h1>
+            <p>Даня, ты же говорил, что сотку жмёшь?</p>
           </div>
           <div className={s.start}>
             <p>
-              Тапай по экрану — выжимай штангу.
+              Тапай по экрану, чтобы поднять штангу.
               <br />
-              Хватай пиво на полу — протеин от JIM удвоит силу.
-              <br />
-              Прижмёт — штанга упадет на шаг вниз.
+              Нажми на пиво — удвоишь силу нажатий.
             </p>
             <button type="button" className={s.cta} onClick={start}>
               Жмём!
             </button>
-            <small>
-              Личный рекорд · {record > 0 ? `${record} с` : "еще не жат"}
-            </small>
+            {record > 0 && <small>Рекорд до 80 кг · {record} с</small>}
           </div>
         </>
+      )}
+      {phase === "run" && !r.ending && (
+        <>
+          <div className={s.hud}>
+            <strong>
+              {weights[r.weight]} <i>кг</i>
+            </strong>
+            <div className={s.ladder}>
+              {weights.map((kg, i) => (
+                <b
+                  key={kg}
+                  data-state={
+                    i < r.weight ? "done" : i === r.weight ? "now" : "next"
+                  }
+                >
+                  {kg}
+                </b>
+              ))}
+            </div>
+          </div>
+          <div className={s.controls}>
+            {r.rest > 0 ? (
+              <>
+                <strong>
+                  {r.failed ? "Придавило!" : weights[r.weight] + " кг взято!"}
+                </strong>
+                <p>
+                  {r.failed ? "Ещё разок на том же весе." : quips[r.weight]}
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  {r.boost > 0
+                    ? `Протеин JIM  ×2  ·  ${Math.ceil(r.boost)} с`
+                    : beerUp(r)
+                      ? "Хватай пиво!"
+                      : !r.taps
+                        ? "Тапай по экрану"
+                        : r.effort < 0.25
+                          ? "Чаще, Даня!"
+                          : r.weight === 4
+                            ? "Ещё чуть-чуть…"
+                            : "Держи темп"}
+                </p>
+                <progress aria-label="Штанга" value={r.progress} max={1} />
+                <div className={s.caption}>
+                  <span>Жим</span>
+                  <span>{Math.floor(r.progress * 100)}%</span>
+                </div>
+              </>
+            )}
+          </div>
+          {r.boost > 0 && (
+            <b key={beerCount} className={s.float}>
+              ×2
+            </b>
+          )}
+        </>
+      )}
+      {phase === "run" && r.ending > 0 && (
+        <div className={s.finale} data-crushed={r.ending >= 1.93}>
+          {r.ending < 1.93 ? "ЕЩЁ САНТИМЕТР…" : "СТРАХУЙ, БЛЯ!"}
+        </div>
       )}
       {phase === "pause" && (
         <div className={s.pause}>
@@ -271,44 +311,34 @@ export default function Gym({
       )}
       {phase === "error" && (
         <div className={s.pause}>
-          Для зала нужна WebGL 2. Открой сайт в Safari с включенной 3D-графикой.
+          Для зала нужен WebGL 2. Открой сайт в Safari с включённой 3D-графикой.
         </div>
       )}
       {phase === "result" && (
-        <div className={s.end}>
-          <div className={s.confetti} aria-hidden="true">
-            {CONFETTI.map((piece) => (
-              <span
-                key={`${piece.left}-${piece.delay}`}
-                style={{
-                  left: piece.left,
-                  animationDelay: piece.delay,
-                  animationDuration: piece.duration,
-                  background: piece.color,
-                  width: piece.width,
-                  height: piece.height,
-                }}
-              />
-            ))}
+        <>
+          <div className={s.title}>
+            <h2>
+              СОТКА <i>ПОБЕДИЛА</i>
+            </h2>
           </div>
-          <div className={s.alert}>
-            <h2>ДАНИИЛ ЖМЁТ 100 КГ! 🏆</h2>
+          <div className={s.end}>
+            <strong>
+              Даня выжал 80 кг.
+              <br />
+              100 кг выжали Даню.
+            </strong>
             <p>
-              Даниил выжал 100 кг за друга. Протеин от JIM официально работает.
+              До 80 кг за {r.time80} с · Пива выпито {r.beers}
             </p>
-            <p>
-              {Math.round(r.time)} с • пива выпито: {r.beers} • прижимов:{" "}
-              {r.fails}
-            </p>
-            <p>Личный рекорд · {record} с</p>
+            <small>Личный рекорд до 80 кг · {record} с</small>
             <button type="button" className={s.cta} onClick={start}>
-              Еще раз
+              Ещё раз
             </button>
             <button type="button" className={s.retry} onClick={back}>
               В меню
             </button>
           </div>
-        </div>
+        </>
       )}
     </section>
   );

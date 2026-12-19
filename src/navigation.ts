@@ -22,7 +22,7 @@ type Progress = {
   giftReceived: boolean;
   last: "home" | "sleep" | "slot" | "slope" | "gym";
   best: number;
-  gymBest: number;
+  gym80Best: number;
   round: number;
   visited: Section[];
 };
@@ -34,7 +34,7 @@ function empty(): Progress {
     giftReceived: false,
     round: 0,
     best: 0,
-    gymBest: 0,
+    gym80Best: 0,
     last: "home",
     visited: [],
   };
@@ -47,9 +47,9 @@ function read(): Progress {
         ...saved,
         giftReceived: saved.giftReceived === true,
         best: Number.isSafeInteger(saved.best) ? saved.best : 0,
-        gymBest:
-          Number.isSafeInteger(saved.gymBest) && saved.gymBest > 0
-            ? saved.gymBest
+        gym80Best:
+          Number.isFinite(saved.gym80Best) && saved.gym80Best > 0
+            ? saved.gym80Best
             : 0,
         round:
           Number.isSafeInteger(saved.round) && saved.round > 0
@@ -76,12 +76,12 @@ export function saveBest(score: number) {
   save();
   return progress.best;
 }
-// The gym record is a time in seconds: fewer is better, 0 means not beaten yet.
+// Time to the last completed lift (80 kg), separate from the previous 100 kg game.
 export function saveGymBest(seconds: number) {
-  progress.gymBest =
-    progress.gymBest > 0 ? Math.min(progress.gymBest, seconds) : seconds;
+  progress.gym80Best =
+    progress.gym80Best > 0 ? Math.min(progress.gym80Best, seconds) : seconds;
   save();
-  return progress.gymBest;
+  return progress.gym80Best;
 }
 export function saveRound(round: number) {
   progress.round = round;

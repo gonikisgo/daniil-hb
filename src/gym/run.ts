@@ -1,125 +1,115 @@
-// Jim wants to bench 100 kg. Tap to press the bar, chug the beer that keeps
-// appearing for a protein boost, and do not let the bar touch his chest.
 export const weights = [20, 40, 60, 80, 100] as const;
 export const goalIndex = weights.length - 1;
-
-const TAP = 0.12;
-const BOOST_TIME = 5;
-const BOOST_POWER = 2.2;
-const BEER_FIRST = 4.5;
-const BEER_LIFE = 3.2;
-
-export const repLines = [
-  "Легко! Даниил разогрелся",
-  "Зал ахнул! Дальше тяжелее",
-  "Судьи: 10 из 10",
-  "Мощь! Протеин от JIM работает",
-  "Ещё! Даниил на кураже",
+export const quips = [
+  "Гриф тоже считается.",
+  "Да я так пакеты ношу.",
+  "Пацаны, вы снимаете?",
+  "Добавь ещё двадцатку.",
 ];
-export const failLines = [
-  "Даниила прижало! Штанга упала",
-  "Страховка опоздала! Откат",
-  "Гравитация: 1 — Даниил: 0",
-  "Пива маловато для такого веса",
-];
-
-export type EventKind = "rep" | "fail" | "win" | "beer-gone";
-
+export type EventKind = "rep" | "fail" | "crush" | "strain" | "load";
 export function createRun() {
   return {
     time: 0,
     weight: 0,
-    progress: 0.22,
+    progress: 0.1,
+    effort: 0,
+    rest: 0,
     boost: 0,
     beers: 0,
     fails: 0,
-    reps: 0,
-    nextBeer: BEER_FIRST,
-    beerUntil: 0,
-    beerSide: 1 as 1 | -1,
-    message: "",
-    until: 0,
+    taps: 0,
     shake: 0,
-    flash: 0,
-    grace: 0,
-    won: false,
+    beerUntil: 0,
+    nextBeer: 6.7,
+    failed: false,
+    ending: 0,
+    done: false,
+    time80: 0,
   };
 }
 export type Run = ReturnType<typeof createRun>;
-
 export function beerUp(r: Run) {
-  return r.beerUntil > r.time;
+  return r.beerUntil > r.time && !r.rest && !r.ending;
 }
-
-// One press of the bar. Beer-boosted taps count more than twice.
 export function tap(r: Run) {
-  if (r.won) return;
-  r.progress = Math.min(1, r.progress + TAP * (r.boost > 0 ? BOOST_POWER : 1));
+  if (r.rest || r.ending || r.done) return;
+  r.taps++;
+  r.effort = Math.min(1, r.effort + (r.boost ? 0.64 : 0.32));
 }
-
-// Chug the floating beer while it is still there.
 export function drink(r: Run) {
-  if (!beerUp(r) || r.won) return false;
+  if (!beerUp(r)) return false;
   r.beerUntil = 0;
-  r.nextBeer = r.time + 6 + (r.beers % 2);
+  r.nextBeer = r.time + 9;
   r.beers++;
-  r.boost = BOOST_TIME;
-  r.message = "Протеин от JIM! Сила x2";
-  r.until = r.time + 1.6;
+  r.boost = 4;
+  r.effort = 1;
   return true;
 }
-
+// dt is subdivided by the caller. Taps refill effort instead of jumping the bar.
 export function advance(r: Run, dt: number, event: (kind: EventKind) => void) {
-  if (r.won) return;
-  r.time = Math.min(600, r.time + dt);
+  if (r.done) return;
+  r.time += dt;
+  r.shake = Math.max(0, r.shake - dt * 2.9);
+  if (r.ending) {
+    const prev = r.ending;
+    r.ending += dt;
+    const drop = Math.min(1, Math.max(0, (r.ending - 1.6) / 0.33));
+    r.progress = 0.94 * (1 - drop * drop);
+    if (prev < 1.93 && r.ending >= 1.93) {
+      event("crush");
+      r.shake = 1;
+    }
+    if (r.ending >= 4.1) r.done = true;
+    return;
+  }
+  if (r.rest) {
+    r.rest = Math.max(0, r.rest - dt);
+    if (!r.rest) {
+      if (!r.failed) r.weight++;
+      r.progress = 0.1;
+      r.effort = 0;
+      r.taps = 0;
+      r.failed = false;
+      event("load");
+    }
+    return;
+  }
   r.boost = Math.max(0, r.boost - dt);
-  r.shake = Math.max(0, r.shake - dt * 2.2);
-  r.flash = Math.max(0, r.flash - dt);
-  r.grace = Math.max(0, r.grace - dt);
-  if (!beerUp(r)) {
-    if (r.beerUntil > 0) {
-      r.beerUntil = 0;
-      r.nextBeer = r.time + 6 + (r.beers % 2);
-      event("beer-gone");
-    } else if (r.time >= r.nextBeer) {
-      r.beerSide = r.beerSide === 1 ? -1 : 1;
-      r.beerUntil = r.time + BEER_LIFE;
-      r.message = "Держи моё пиво! Тапни по бутылке";
-      r.until = r.time + 2.2;
-    }
+  if (r.time >= r.nextBeer && !r.boost) {
+    r.beerUntil = r.time + 3.6;
+    r.nextBeer = r.time + 9;
   }
-  if (r.progress >= 1) {
-    r.reps++;
-    r.flash = 0.45;
-    if (r.weight >= goalIndex) {
-      r.won = true;
-      event("win");
-      return;
-    }
-    r.weight++;
-    r.progress = 0.3;
-    r.message = repLines[r.reps % repLines.length];
-    r.until = r.time + 1.4;
+  r.effort = Math.max(0, r.effort - dt * (0.59 + r.weight * 0.076));
+  // A full effort takes about five seconds per weight. Beer helps slower players.
+  if (!r.taps) return;
+  const speed = (0.225 - r.weight * 0.013) * (r.boost ? 1.22 : 1);
+  r.progress = Math.max(
+    0,
+    Math.min(
+      1,
+      r.progress +
+        dt * (r.effort ? speed * Math.min(1, r.effort * 1.65) : -0.145),
+    ),
+  );
+  if (r.weight === goalIndex && r.progress >= 0.94) {
+    r.progress = 0.94;
+    r.ending = dt;
+    r.boost = 0;
+    r.beerUntil = 0;
+    event("strain");
+  } else if (r.progress >= 1) {
+    if (r.weight === goalIndex - 1) r.time80 = Math.round(r.time * 10) / 10;
+    r.rest = 2;
+    r.beerUntil = 0;
+    r.boost = 0;
     event("rep");
-  } else if (r.progress <= 0.02 && r.grace <= 0) {
+  } else if (r.progress === 0) {
     r.fails++;
-    r.weight = Math.max(0, r.weight - 1);
-    r.progress = 0.35;
-    r.grace = 1.4;
-    r.shake = 1;
-    r.message = failLines[r.fails % failLines.length];
-    r.until = r.time + 1.6;
+    r.failed = true;
+    r.rest = 1.6;
+    r.shake = 0.7;
+    r.beerUntil = 0;
+    r.boost = 0;
     event("fail");
-  } else {
-    // The bar sinks only while a rep is neither locked out nor failed.
-    r.progress = Math.max(0, r.progress - (0.22 + r.weight * 0.085) * dt);
   }
-}
-
-export function prompt(r: Run) {
-  if (r.won) return "";
-  if (r.time < 3.5) return "Тапай по экрану — жми штангу вверх!";
-  if (r.weight >= goalIndex) return "ФИНАЛ • 100 КГ • Даниил, дыши!";
-  if (r.boost > 0) return `Протеин от JIM • сила x2 • ${Math.ceil(r.boost)} с`;
-  return r.time < r.until ? r.message : "";
 }

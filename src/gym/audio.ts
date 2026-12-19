@@ -24,7 +24,7 @@ export function gymSound() {
   }
   return {
     tap() {
-      ping(230, 0.05, 0, 185, "square", 0.05);
+      ping(115, 0.08, 0, 50, "sine", 0.09);
     },
     rep() {
       ping(620, 0.11);
@@ -41,15 +41,23 @@ export function gymSound() {
       ping(170, 0.5, 0, 42, "sawtooth", 0.16);
       ping(88, 0.6, 0.06, 30, "sine", 0.22);
     },
-    win() {
-      for (const [i, hz] of [523, 659, 784, 1046].entries())
-        ping(hz, i === 3 ? 0.7 : 0.24, i * 0.16, hz, "triangle", 0.12);
-      ping(131, 0.9, 0.5, 65, "sine", 0.2);
-    },
     event(kind: EventKind) {
       if (kind === "rep") this.rep();
-      else if (kind === "fail") this.fail();
-      else if (kind === "win") this.win();
+      if (kind === "fail") this.fail();
+      if (kind === "load") {
+        ping(1410, 0.24, 0, 900);
+        ping(900, 0.26, 0.09, 500);
+      }
+      if (kind === "strain") {
+        for (let n = 0; n < 6; n++) ping(94, 0.15, n * 0.265, 38, "sine", 0.3);
+      }
+      if (kind === "crush") {
+        ping(113, 0.62, 0, 22, "sine", 0.58);
+        ping(1455, 0.46, 0, 210, "triangle", 0.25);
+        ping(567, 0.35, 0.08, 270);
+        ping(392, 0.5, 0.75, 294);
+        ping(294, 0.75, 1.15, 130);
+      }
     },
     pause() {
       void ctx.suspend();

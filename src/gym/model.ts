@@ -104,47 +104,75 @@ export class Part {
 
 export const SKIN = 0xe8b48a;
 
-// Jim on his bench, seen from a diagonal camera at his feet. The body is
-// static; the arms are posed live against the moving bar.
 export function lifter() {
-  const p = new Part();
-  const tank = 0x3f83c0,
+  const p = new Part(),
+    steel = 0x323d43,
+    trim = 0x97a4a8;
+  p.box(0x161b1f, 0, 0.61, -0.48, 0.55, 0.13, 1.88);
+  p.box(0xa32a1d, 0, 0.65, -0.48, 0.57, 0.025, 1.89);
+  p.box(0x2a292c, 0, 0.685, -0.48, 0.57, 0.055, 1.87);
+  p.box(steel, 0, 0.45, -0.5, 0.14, 0.15, 1.65);
+  for (const z of [-1.12, 0.26]) {
+    p.box(steel, 0, 0.24, z, 0.15, 0.46, 0.15);
+    p.box(steel, 0, 0.06, z, 1.12, 0.1, 0.16);
+    for (const s of [-1, 1])
+      p.box(0x101419, s * 0.54, 0.055, z, 0.13, 0.11, 0.19);
+  }
+  for (const s of [-1, 1]) {
+    const x = 0.66 * s;
+    p.box(steel, x, 0.8, -1.03, 0.095, 1.6, 0.105);
+    p.box(steel, x, 0.06, -0.87, 0.14, 0.12, 0.98);
+    p.box(trim, x, 1.45, -1, 0.1, 0.25, 0.115);
+    p.box(steel, x, 1.405, -0.842, 0.1, 0.08, 0.33);
+    p.box(0xffb514, x, 1.41, -0.68, 0.105, 0.12, 0.045);
+    for (let i = 0; i < 8; i++)
+      p.box(0x0e1619, x, 0.55 + i * 0.1, -0.971, 0.04, 0.04, 0.01);
+  }
+  const b = new Part(),
     skin = SKIN,
-    hair = 0x5e4028,
-    band = 0xd34e3a,
-    shorts = 0x5a5f6a;
-  p.box(0x4a3b3f, 0, 0.61, -0.5, 0.6, 0.14, 1.6);
-  p.box(0x5a4a4e, 0, 0.685, -0.5, 0.56, 0.02, 1.56);
-  p.box(0x8a8f98, 0, 0.27, -1.2, 0.12, 0.54, 0.5);
-  p.box(0x8a8f98, 0, 0.27, 0.15, 0.12, 0.54, 0.5);
-  for (const side of [-1, 1]) {
-    // Only the head-side uprights carry the bar; foot-side posts would be
-    // redundant supports nothing ever rests on.
-    p.box(0x8a8f98, side * 0.8, 0.75, -0.95, 0.09, 1.5, 0.09);
-    p.box(0xb9bdc6, side * 0.8, 1.42, -0.75, 0.07, 0.06, 0.55);
+    red = 0xc22920,
+    black = 0x18202a,
+    hair = 0x37221c;
+  b.ball(black, 0, 0.858, 0.22, 0.295, 0.168, 0.34);
+  b.ball(red, 0, 0.87, -0.33, 0.25, 0.17, 0.57);
+  b.ball(red, 0, 0.91, -0.69, 0.325, 0.19, 0.32);
+  b.tube(skin, 0, 0.9, -0.965, 0.11, 0.11, 0.26, 0, Math.PI / 2);
+  b.ball(skin, 0, 0.91, -1.16, 0.183, 0.188, 0.23);
+  b.ball(hair, 0, 0.897, -1.29, 0.194, 0.193, 0.165);
+  for (let i = -2; i <= 2; i++)
+    b.ball(
+      hair,
+      i * 0.065,
+      1.048 - Math.abs(i) * 0.025,
+      -1.295,
+      0.07,
+      0.07,
+      0.085,
+    );
+  b.ball(0xe49d73, 0, 1.095, -1.134, 0.034, 0.045, 0.04);
+  b.ball(hair, 0, 1.078, -1.071, 0.058, 0.013, 0.012);
+  b.box(0xf6ce6b, 0, 1.104, -1.246, 0.31, 0.022, 0.052);
+  for (const s of [-1, 1]) {
+    b.ball(skin, s * 0.175, 0.93, -1.16, 0.042, 0.04, 0.054);
+    b.ball(hair, s * 0.168, 0.97, -1.235, 0.03, 0.095, 0.075);
+    b.ball(hair, s * 0.072, 1.088, -1.193, 0.045, 0.013, 0.013);
+    b.ball(0x281816, s * 0.07, 1.087, -1.16, 0.028, 0.012, 0.013);
+    b.ball(skin, s * 0.277, 0.934, -0.782, 0.115, 0.126, 0.136);
+    b.ball(red, s * 0.2, 0.992, -0.745, 0.106, 0.104, 0.212);
+    b.box(0xf3daaa, s * 0.244, 0.924, -0.33, 0.022, 0.068, 0.59);
+    b.limb(black, s * 0.15, 0.858, 0.2, s * 0.35, 0.87, 0.57, 0.144);
+    b.ball(black, s * 0.35, 0.87, 0.57, 0.145, 0.145, 0.145);
+    b.limb(skin, s * 0.35, 0.87, 0.57, s * 0.416, 0.777, 0.78, 0.126);
+    b.ball(skin, s * 0.416, 0.777, 0.78, 0.127, 0.13, 0.128);
+    b.limb(skin, s * 0.416, 0.777, 0.78, s * 0.46, 0.15, 0.73, 0.082);
+    b.ball(skin, s * 0.44, 0.53, 0.748, 0.106, 0.18, 0.101);
+    b.limb(0xf1edd8, s * 0.46, 0.14, 0.73, s * 0.45, 0.38, 0.741, 0.103);
+    b.tube(red, s * 0.45, 0.336, 0.741, 0.11, 0.11, 0.03);
+    b.ball(0xeae5d8, s * 0.46, 0.119, 0.82, 0.122, 0.105, 0.226);
+    b.box(0x202327, s * 0.46, 0.046, 0.83, 0.236, 0.065, 0.435);
+    b.box(red, s * 0.46, 0.125, 0.819, 0.248, 0.041, 0.087);
   }
-  const bench = p.mesh();
-  const body = new Part();
-  body.ball(skin, 0, 0.92, -1.22, 0.17, 0.17, 0.17);
-  body.ball(hair, 0, 0.96, -1.28, 0.175, 0.12, 0.16);
-  body.ball(hair, 0, 0.76, -1.34, 0.24, 0.13, 0.32);
-  body.ball(hair, -0.15, 0.82, -1.26, 0.07, 0.1, 0.2);
-  body.ball(hair, 0.15, 0.82, -1.26, 0.07, 0.1, 0.2);
-  body.box(band, 0, 1.05, -1.16, 0.34, 0.06, 0.1);
-  body.box(skin, 0, 0.92, -1.03, 0.16, 0.14, 0.16);
-  body.box(tank, 0, 0.86, -0.575, 0.42, 0.24, 0.85);
-  body.box(0x5b9bd0, 0, 0.89, -0.62, 0.3, 0.2, 0.5);
-  body.box(shorts, 0, 0.86, 0.15, 0.42, 0.24, 0.7);
-  for (const side of [-1, 1]) {
-    // Hips sit past the pad's foot edge and the legs flank the bench in a
-    // wide stance, so nothing sinks into the bench volume.
-    body.limb(skin, side * 0.13, 0.86, 0.45, side * 0.3, 0.5, 0.8, 0.09);
-    body.limb(skin, side * 0.3, 0.5, 0.8, side * 0.32, 0.12, 0.98, 0.075);
-    body.box(0xd9d9e3, side * 0.32, 0.06, 1.08, 0.15, 0.1, 0.28);
-    body.ball(tank, side * 0.24, 0.94, -0.85, 0.1, 0.1, 0.1);
-  }
-  const torso = body.mesh();
-  return { bench, torso };
+  return { bench: p.mesh(), torso: b.mesh() };
 }
 
 // Real powerlifting bumper plates: green 10, yellow 15, blue 20, red 25 kg.
@@ -160,7 +188,7 @@ const STACKS: number[][] = [[], [3], [1], [1, 3], [0, 2]];
 export function barbell() {
   const group = new T.Group();
   const bar = new T.Mesh(
-    new T.CylinderGeometry(0.032, 0.032, 2.1, 10),
+    new T.CylinderGeometry(0.028, 0.028, 2.23, 24),
     new T.MeshStandardMaterial({
       color: 0xc9ccd4,
       roughness: 0.4,
@@ -176,6 +204,33 @@ export function barbell() {
         new T.MeshStandardMaterial({ color: spec.color, roughness: 0.6 }),
       );
       plate.rotation.z = Math.PI / 2;
+      const rings = new Part();
+      for (const s of [-1, 1]) {
+        rings.tube(0xbab9af, 0, s * spec.t * 0.5, 0, 0.065, 0.065, 0.012);
+        rings.tube(
+          0x202429,
+          0,
+          s * (spec.t * 0.5 + 0.009),
+          0,
+          0.036,
+          0.036,
+          0.009,
+        );
+        for (let j = 0; j < 20; j++) {
+          const a = (j * Math.PI) / 10;
+          rings.box(
+            0xede2c6,
+            Math.cos(a) * spec.r * 0.86,
+            s * spec.t * 0.5,
+            Math.sin(a) * spec.r * 0.86,
+            0.011,
+            0.006,
+            0.011,
+          );
+        }
+      }
+      plate.add(rings.mesh());
+      plate.name = "plate";
       plate.visible = false;
       group.add(plate);
       return { plate, side, i };
@@ -183,11 +238,11 @@ export function barbell() {
   );
   for (const side of [-1, 1]) {
     const collar = new T.Mesh(
-      new T.CylinderGeometry(0.06, 0.06, 0.14, 10),
+      new T.CylinderGeometry(0.052, 0.052, 0.06, 20),
       new T.MeshStandardMaterial({ color: 0x8b8e99, metalness: 0.5 }),
     );
     collar.rotation.z = Math.PI / 2;
-    collar.position.x = side * 0.48;
+    collar.position.x = side * 0.74;
     group.add(collar);
   }
   return {
@@ -196,7 +251,7 @@ export function barbell() {
       const stack = STACKS[weight] ?? [];
       const taken = plates.map(() => false);
       for (const side of [-1, 1]) {
-        let x = 0.56;
+        let x = 0.78;
         for (const i of stack) {
           const k = plates.findIndex(
             (p, j) => !taken[j] && p.side === side && p.i === i,
@@ -220,8 +275,9 @@ export function arms() {
   const skin = new T.MeshStandardMaterial({ color: SKIN, roughness: 0.7 });
   const up = new T.Vector3(0, 1, 0);
   const segments = [-1, 1].map(() => ({
-    upper: new T.Mesh(new T.CylinderGeometry(0.068, 0.068, 1, 8), skin),
-    fore: new T.Mesh(new T.CylinderGeometry(0.058, 0.058, 1, 8), skin),
+    elbow: new T.Mesh(new T.SphereGeometry(0.081, 12, 10), skin),
+    upper: new T.Mesh(new T.CylinderGeometry(0.079, 0.096, 1, 14), skin),
+    fore: new T.Mesh(new T.CylinderGeometry(0.057, 0.081, 1, 14), skin),
     // The hand is a grip sleeve laid across the bar axis, so it always reads
     // as closed around the bar no matter the camera angle.
     hand: new T.Mesh(new T.CylinderGeometry(0.056, 0.056, 0.19, 10), skin),
@@ -243,8 +299,19 @@ export function arms() {
     mesh.quaternion.setFromUnitVectors(up, dir.normalize());
   }
   return {
-    meshes: segments.flatMap((set) => [set.upper, set.fore, set.hand]),
-    pose(progress: number, barY: number, jitter: number, lift: number) {
+    meshes: segments.flatMap((set) => [
+      set.upper,
+      set.fore,
+      set.hand,
+      set.elbow,
+    ]),
+    pose(
+      progress: number,
+      barY: number,
+      jitter: number,
+      lift: number,
+      barZ: number,
+    ) {
       segments.forEach((set, i) => {
         const side = i ? 1 : -1;
         const sx = side * 0.24,
@@ -259,13 +326,14 @@ export function arms() {
           rez = -0.62;
         const hx = rx + (side * 0.32 - rx) * lift,
           hy = ry + (barY - ry) * lift,
-          hz = rz + (-0.6 - rz) * lift;
+          hz = rz + (barZ - rz) * lift;
         const ex =
-          rex + (side * (0.5 - 0.17 * progress) + jitter * side - rex) * lift;
-        const ey = rey + (1.05 + 0.35 * progress - rey) * lift;
-        const ez = rez + (-0.75 + 0.12 * progress - rez) * lift;
+          rex + (side * (0.566 - 0.22 * progress) + jitter * side - rex) * lift;
+        const ey = rey + (0.846 + 0.48 * progress - rey) * lift;
+        const ez = rez + (-0.48 - 0.21 * progress - rez) * lift;
         place(set.upper, sx, sy, sz, ex, ey, ez);
         place(set.fore, ex, ey, ez, hx, hy, hz);
+        set.elbow.position.set(ex, ey, ez);
         set.hand.position.set(hx, hy, hz);
       });
     },
@@ -318,11 +386,47 @@ export function bottle() {
 
 export function gymRoom() {
   const p = new Part();
-  p.box(0x2f2f36, 0, -0.05, 0, 44, 0.1, 44);
-  p.box(0xc08552, 0, 3.5, -4.6, 44, 7.2, 0.2);
-  p.box(0xa9713f, 0, 0.09, -4.48, 44, 0.18, 0.06);
-  // The room also closes behind the camera, or wide left rays escape it.
-  p.box(0xc08552, 0, 3.5, 8, 44, 7.2, 0.2);
+  for (let i = 0; i < 3; i++) {
+    const y = 3.38 + i * 0.15;
+    p.tube(0x525753, -3.22, y, -0.6, 0.061, 0.061, 9, 0, Math.PI / 2);
+    for (let z = -4; z < 4; z += 1.2)
+      p.tube(0x222326, -3.22, y, z, 0.082, 0.082, 0.07, 0, Math.PI / 2);
+  }
+  for (let z = -3.9; z < 3.6; z += 2.1) {
+    p.box(0x393e3d, -3.38, 1.9, z, 0.24, 3.8, 0.18);
+    p.box(0xe0a230, -3.25, 0.84, z, 0.04, 0.3, 0.19);
+  }
+  for (let i = 0; i < 7; i++) {
+    const z = 0.2 + i * 0.34;
+    for (const y of [0.42, 0.89]) {
+      p.tube(0x7d8482, -2.98, y, z, 0.035, 0.035, 0.48, Math.PI / 2);
+      for (const s of [-1, 1])
+        p.tube(
+          0x202328,
+          -2.98 + s * 0.167,
+          y,
+          z,
+          0.118,
+          0.118,
+          0.148,
+          Math.PI / 2,
+          0,
+          8,
+        );
+    }
+  }
+  for (const y of [0.28, 0.75]) p.box(0x23252a, -3, y, 1.21, 0.56, 0.056, 2.52);
+  for (const z of [0.21, 2.24]) p.box(0x444746, -3, 0.41, z, 0.13, 0.82, 0.14);
+  for (let i = 0; i < 4; i++)
+    p.tube(
+      i === 2 ? 0xa73121 : 0x181a1b,
+      -1.35,
+      0.055 + i * 0.09,
+      1,
+      0.28,
+      0.28,
+      0.085,
+    );
   // plate tree on the left
   p.tube(0x55555f, -2.6, 1.05, -0.6, 0.05, 0.05, 2.1);
   p.box(0x55555f, -2.6, 0.03, -0.6, 0.7, 0.06, 0.7);

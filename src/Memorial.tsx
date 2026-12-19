@@ -159,7 +159,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         <Suspense
           fallback={<div className={styles.loading}>Разогреваем штангу…</div>}
         >
-          <Gym back={back} best={progress.gymBest} />
+          <Gym back={back} best={progress.gym80Best} />
         </Suspense>
       ) : page === "slot" || page === "prize" ? (
         <Slot nav={nav} />
