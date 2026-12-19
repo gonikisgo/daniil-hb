@@ -1,13 +1,15 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { Billiard } from "./Billiard";
+import { GymIcon } from "./gym/icon";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
-import { Sleep } from "./Sleep";
 import { Slot, SlotIcon } from "./Slot";
 import { SpamAds } from "./SpamAds";
 import { play } from "./sounds";
 
 const Slope = lazy(() => import("./slope/Slope"));
+const Gym = lazy(() => import("./gym/Gym"));
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
   const open = page !== "home" && page !== "settings";
@@ -43,7 +45,9 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
               push("sleep");
             }}
           >
-            <img src={mediaUrl("sleep/icon.jpg")} alt="" />
+            <i className={styles.ballIcon} aria-hidden="true">
+              <i>8</i>
+            </i>
             <i aria-hidden="true">Zzz</i>
             <span>Спи спокойно</span>
             {visited && <b aria-hidden="true">✓</b>}
@@ -75,9 +79,24 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             <span>Держи моё пиво</span>
             {progress.visited.includes("slope") && <b aria-hidden="true">✓</b>}
           </button>
-          {sections.slice(3).map((id, index) => (
+          <button
+            type="button"
+            disabled={blocked}
+            className={`${styles.sleep} ${styles.gym}`}
+            aria-label="Жим 100 кг"
+            data-visited={progress.visited.includes("gym")}
+            onClick={() => {
+              play("click");
+              push("gym");
+            }}
+          >
+            <GymIcon />
+            <span>Жим 100 кг</span>
+            {progress.visited.includes("gym") && <b aria-hidden="true">✓</b>}
+          </button>
+          {sections.slice(4).map((id, index) => (
             <button type="button" disabled key={id} className={styles.bubble}>
-              {index + 4}
+              {index + 5}
             </button>
           ))}
         </div>
@@ -112,10 +131,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           <h2>
             Пройдено {progress.visited.length} из {sections.length}
           </h2>
-          <p>
-            Если начать заново, все отметки и позиция в галерее сотрутся на этом
-            устройстве.
-          </p>
+          <p>Если начать заново, все отметки сотрутся на этом устройстве.</p>
           <button type="button" onClick={back}>
             Продолжить
           </button>
@@ -136,10 +152,16 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         >
           <Slope back={back} best={progress.best} />
         </Suspense>
+      ) : page === "gym" ? (
+        <Suspense
+          fallback={<div className={styles.loading}>Разогреваем штангу…</div>}
+        >
+          <Gym back={back} best={progress.gymBest} />
+        </Suspense>
       ) : page === "slot" || page === "prize" ? (
         <Slot nav={nav} />
       ) : (
-        open && <Sleep nav={nav} />
+        open && <Billiard nav={nav} />
       )}
     </>
   );

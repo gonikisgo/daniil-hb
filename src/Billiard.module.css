@@ -1,0 +1,500 @@
+.page {
+  position: fixed;
+  inset: 0;
+  max-width: 500px;
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at top, #352836, #100e15 65%);
+  color: #ffecd1;
+  font: 14px system-ui;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.page button {
+  cursor: pointer;
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.page header {
+  position: relative;
+  z-index: 80;
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  text-align: center;
+  padding: 10px;
+}
+.page h1 {
+  font:
+    normal clamp(22px, 6.5vw, 30px) Georgia,
+    serif;
+  margin: 0;
+}
+.page header button {
+  font:
+    36px / 46px Georgia,
+    serif;
+}
+.noteButton {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  transform: rotate(9deg);
+}
+
+.stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 4px 14px 8px;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 13px;
+  border-radius: 20px;
+  background:
+    repeating-linear-gradient(
+      97deg,
+      #00000017 0 2px,
+      #ffffff09 2px 3px,
+      transparent 3px 9px
+    ),
+    linear-gradient(160deg, #91603a, #5f3719 55%, #4a2a13);
+  box-shadow:
+    inset 0 1px 2px #ffdfb640,
+    inset 0 -3px 8px #00000080,
+    0 14px 40px #000a;
+}
+/* Pearl sight markers set into the wooden rails, three per side. */
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      circle 3px at 6.5px 25%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 6.5px 50%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 6.5px 75%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at calc(100% - 6.5px) 25%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at calc(100% - 6.5px) 50%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at calc(100% - 6.5px) 75%,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 25% 6.5px,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 50% 6.5px,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 75% 6.5px,
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 25% calc(100% - 6.5px),
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 50% calc(100% - 6.5px),
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle 3px at 75% calc(100% - 6.5px),
+      #f5ecd6 58%,
+      #9c7c50 74%,
+      transparent 76%
+    );
+}
+.frame[data-shake="true"] {
+  animation: shake 0.32s ease-out;
+}
+@keyframes shake {
+  25% {
+    transform: translate(3px, -2px) rotate(0.4deg);
+  }
+  50% {
+    transform: translate(-3px, 2px) rotate(-0.4deg);
+  }
+  75% {
+    transform: translate(2px, 1px);
+  }
+}
+.felt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(45deg, #ffffff06 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, #0000000a 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 38%, #3f8d57, #276439 62%, #1d5230);
+  box-shadow:
+    inset 0 5px 22px #00000070,
+    inset 0 -2px 8px #00000050;
+}
+/* Cushion edge around the cloth. */
+.felt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 3px #1a4a2b80,
+    inset 0 2px 6px #ffffff14;
+}
+
+.balls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.balls[data-phase="flight"] .ball {
+  pointer-events: none;
+}
+.ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  border-radius: 50%;
+  will-change: transform;
+}
+.ball:disabled {
+  cursor: default;
+}
+.shadow {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  background: radial-gradient(#000000c0 30%, #00000070 55%, transparent 72%);
+  opacity: 0.75;
+}
+/* Before the break the ball is a solid russian-billiard ball: painted face
+   with the number centred, exactly like real пузы. The smash reveals the
+   video inside and moves the number to the bottom. */
+.drop {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--face);
+  box-shadow: 0 0 0 5.5px #00000045;
+  will-change: transform;
+}
+.page[data-revealed="true"] .drop {
+  box-shadow:
+    0 0 0 4px var(--ring),
+    0 0 0 5.5px #00000050;
+}
+.drop video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.page[data-revealed="true"] .drop video {
+  opacity: 1;
+}
+/* On the white object balls the number is printed straight on the surface;
+   after the break it moves to the bottom as a small badge over the video.
+   The yellow cue carries no number, exactly like a real биток. */
+.num {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font: 800 1em / 1 system-ui;
+  color: #262019;
+}
+.ball[data-cue="true"] .num {
+  display: none;
+}
+/* The break makes every number disappear — the revealed videos read clean. */
+.page[data-revealed="true"] .num {
+  display: none;
+}
+.gloss {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 24%,
+    #ffffff59,
+    #ffffff12 30%,
+    transparent 47%
+  );
+}
+
+/* The stroke zone: a circle around the cue ball, above the felt. Pulling in
+   any direction swings the stick around the ball on its tip; the strike
+   flies the opposite way, with power from the pull length. */
+.cue {
+  position: absolute;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+.cue:active {
+  cursor: grabbing;
+}
+.cue::after {
+  content: "";
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  border: 2px dashed #ffe3b859;
+  pointer-events: none;
+}
+/* The stick stays on the table while the ball flies, but the pull ring
+   only invites a stroke before the shot. */
+.page[data-phase="flight"] .cue::after {
+  content: none;
+}
+.stickWrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  margin-left: -6px;
+  transform-origin: 50% 0;
+  display: block;
+}
+.lunge {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stick {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #2e6db3 0 5%,
+    #f2e7d0 5% 8.5%,
+    #d9b586 8.5%,
+    #c1925e 45%,
+    #8a5a33 80%,
+    #5d3a20 100%
+  );
+  clip-path: polygon(41% 0, 59% 0, 96% 100%, 4% 100%);
+  filter: drop-shadow(0 4px 5px #000000a0);
+}
+.cue.striking .lunge {
+  animation: lunge 0.3s ease-out;
+}
+@keyframes lunge {
+  0% {
+    transform: translateY(10px);
+  }
+  45% {
+    transform: translateY(-18px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.bar {
+  position: relative;
+  z-index: 80;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 96px;
+  padding: 10px 16px 14px;
+}
+.hint {
+  margin: 0;
+  font: 500 14px system-ui;
+  color: #ffe3b8;
+  text-align: center;
+  opacity: 0.92;
+}
+.again {
+  padding: 13px 34px;
+  border-radius: 40px;
+  color: #271c23;
+  background: #ffdeb1;
+  font: 650 16px system-ui;
+}
+
+.page dialog {
+  color: #ffecd1;
+  text-align: center;
+  background: #241b24;
+  width: min(78vw, 360px);
+  padding: 16px;
+  border: 1px solid #ffcda750;
+  border-radius: 24px;
+}
+.page dialog::backdrop {
+  background: #09070cdc;
+}
+.page .clip {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.page .clip[open] {
+  display: grid;
+  place-items: center;
+}
+.play {
+  position: relative;
+  width: min(78vw, 60dvh, 370px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    0 0 0 5px #f0b42966,
+    0 18px 60px #000c;
+}
+.play video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+}
+.dismiss {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.note {
+  color: #432b20;
+  background:
+    repeating-linear-gradient(transparent 0 27px, #9e75442e 27px 28px), #ffeac4;
+  border-radius: 3px;
+  padding: 22px;
+  box-shadow: 0 12px 50px #0009;
+}
+.note article {
+  font:
+    italic 19px / 28px Georgia,
+    serif;
+  text-align: left;
+}
+.note p {
+  margin: 0 0 14px;
+}
+.page .note button {
+  margin: 0;
+  width: 100%;
+  padding: 13px;
+  border-radius: 40px;
+  color: #fff4d8;
+  background: #452e25;
+  font: 650 15px system-ui;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .note[open] {
+    animation: unfold 0.32s ease-out;
+  }
+  @keyframes unfold {
+    from {
+      transform: translateY(-20%) rotate(9deg) scale(0.65);
+      opacity: 0;
+    }
+  }
+  .noteButton svg {
+    animation: wiggle 2.7s ease-in-out infinite;
+    filter: drop-shadow(0 0 5px #ffbd693d);
+  }
+  @keyframes wiggle {
+    0%,
+    55%,
+    100% {
+      transform: rotate(0);
+    }
+    65%,
+    85% {
+      transform: translateY(-3px) rotate(-18deg);
+    }
+    75%,
+    95% {
+      transform: rotate(7deg);
+    }
+  }
+  .hint {
+    animation: pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      filter: brightness(1.17);
+      text-shadow: 0 0 10px #ffc277;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame[data-shake="true"] {
+    animation: none;
+  }
+}

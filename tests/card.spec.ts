@@ -48,15 +48,14 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     .getByRole("img")
     .evaluate((img: HTMLImageElement) => img.decode());
   const slots = scene.getByRole("button", {
-    name: /^(Спи спокойно|Сорвать куш|Держи моё пиво|[4-6])$/,
+    name: /^(Спи спокойно|Сорвать куш|Держи моё пиво|Жим 100 кг|[4-6])$/,
   });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   for (const slot of await slots.all()) await expect(slot).toBeDisabled();
   await clearSpam(page);
-  await expect(slots.first()).toBeEnabled();
-  await expect(slots.nth(1)).toBeEnabled();
-  await expect(slots.nth(2)).toBeEnabled();
-  for (const slot of (await slots.all()).slice(3)) {
+  for (const slot of (await slots.all()).slice(0, 4))
+    await expect(slot).toBeEnabled();
+  for (const slot of (await slots.all()).slice(4)) {
     await expect(slot).toBeDisabled();
   }
   for (const [width, height] of [
@@ -75,28 +74,40 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     }
   }
   await slots.first().tap();
-  const gallery = page.getByRole("region", { name: "Галерея воспоминаний" });
-  await gallery.getByRole("button", { name: "Прочитать записку" }).tap();
+  const table = page.getByRole("region", { name: "Бильярдный стол" });
+  await expect(table).toBeVisible();
+  await table.getByRole("button", { name: "Прочитать записку" }).tap();
   await expect(page.getByRole("dialog", { name: "Записка" })).toContainText(
     "90%",
   );
   await page.getByRole("button", { name: "Закрыть" }).tap();
-  await expect(gallery.locator("img")).toHaveCount(16);
-  const wake = gallery.getByRole("button", { name: "Разбудить всех" });
-  await wake.tap();
-  await expect(gallery.locator("img[src$='webp']")).toHaveCount(16);
+  // All sixteen кружков wait on the table as racked balls, cue among them.
   await expect(
-    gallery.getByRole("button", { name: "Уложить обратно" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await gallery
-    .getByRole("button", { name: /\d{2}\.\d{2}\.\d{4}/ })
-    .first()
-    .tap();
+    table.getByRole("button", { name: /^Кружок \d+ от \d{2}\.\d{2}\.\d{4}$/ }),
+  ).toHaveCount(16);
+  const fifth = table.getByRole("button", { name: "Кружок 5 от 17.01.2025" });
+  const racked = await fifth.boundingBox();
+  await table.getByRole("button", { name: /Ударить по кию/ }).tap();
+  await expect(table).toHaveAttribute("data-phase", "settled", {
+    timeout: 20_000,
+  });
+  // The break physically scattered the balls away from the rack.
+  const scattered = await fifth.boundingBox();
+  if (!racked || !scattered) throw Error("Missing ball");
+  expect(
+    Math.hypot(scattered.x - racked.x, scattered.y - racked.y),
+  ).toBeGreaterThan(4);
+  // Dispatched like the spam popups: a settled ball can rest against a
+  // neighbour and a physical tap would fight over the exact centre point.
+  await fifth.dispatchEvent("click");
   await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await expect(page.locator("video[controls]")).toHaveCount(0);
-  await page.touchscreen.tap(22, 140);
-  await gallery.getByRole("button", { name: "Назад" }).tap();
-  await expect(gallery).toHaveCount(0);
+  await page.getByRole("button", { name: "Закрыть кружок" }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await table.getByRole("button", { name: "Ещё раз" }).tap();
+  await expect(table).toHaveAttribute("data-phase", "idle");
+  await table.getByRole("button", { name: "Назад" }).tap();
+  await expect(table).toHaveCount(0);
 });
 
 test("native back, resume, progress and reset", async ({ page, context }) => {
@@ -109,6 +120,7 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await page.mouse.up();
   await clearSpam(page);
   await sleep.tap();
+  const table = page.getByRole("region", { name: "Бильярдный стол" });
   await page.getByRole("button", { name: "Прочитать записку" }).tap();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
@@ -116,18 +128,27 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await page.goForward();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
-  const last = page.getByRole("button", { name: "29.07.2026" });
-  await last.tap();
-  await expect(page.locator("video")).toBeVisible();
+  await table.getByRole("button", { name: /Ударить по кию/ }).tap();
+  await expect(table).toHaveAttribute("data-phase", "settled", {
+    timeout: 20_000,
+  });
+  // The cue ball itself holds кружок 16; opening it and going back must work.
+  await table
+    .getByRole("button", { name: "Кружок 16 от 29.07.2026" })
+    .dispatchEvent("click");
+  await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await page.goBack();
-  await expect(page.locator("video")).toHaveCount(0);
-  await expect(last).toBeInViewport();
+  await expect(page.getByRole("dialog").locator("video")).toHaveCount(0);
   await page.reload();
-  await expect(last).toBeInViewport();
+  // Resume lands back on the table, re-racked and ready to strike again.
+  await expect(table).toBeVisible();
+  await expect(
+    table.getByRole("button", { name: /Ударить по кию/ }),
+  ).toBeInViewport();
   const other = await context.newPage();
   await other.goto("./");
   await expect(
-    other.getByRole("button", { name: "29.07.2026" }),
+    other.getByRole("button", { name: /Ударить по кию/ }),
   ).toBeInViewport();
 
   await page.goBack();
