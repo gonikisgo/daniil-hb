@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Billiard } from "./Billiard";
+import { Flight } from "./Flight";
 import styles from "./Memorial.module.css";
 import { mediaUrl } from "./mediaUrl";
 import { sections, type useNavigation } from "./navigation";
@@ -13,6 +14,12 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
   const open = page !== "home" && page !== "settings" && page !== "rick";
   const [blocked, setBlocked] = useState(true);
+  const unlocked = progress.completed.length === sections.length;
+  const [replay, setReplay] = useState(false);
+  const pending = unlocked && (!progress.giftReceived || replay);
+  useLayoutEffect(() => {
+    if (page !== "home") setReplay(false);
+  }, [page]);
   const sleepDone = progress.completed.includes("sleep");
   const settings = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -34,7 +41,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         <div className={styles.menu}>
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || pending}
             aria-label="Спи спокойно"
             className={styles.sleep}
             aria-description={sleepDone ? "Пройдено" : undefined}
@@ -56,7 +63,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || pending}
             className={`${styles.sleep} ${styles.casino}`}
             aria-label="Сорвать куш"
             data-visited={progress.completed.includes("slot")}
@@ -71,7 +78,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || pending}
             className={`${styles.sleep} ${styles.slope}`}
             aria-label="Держи моё пиво"
             data-visited={progress.completed.includes("slope")}
@@ -85,7 +92,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || pending}
             className={`${styles.sleep} ${styles.gym}`}
             aria-label="Жим 100 кг"
             data-visited={progress.completed.includes("gym")}
@@ -99,7 +106,16 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             {progress.completed.includes("gym") && <b aria-hidden="true">✓</b>}
           </button>
         </div>
-        {!open && (
+        {unlocked && !pending && !open && (
+          <button
+            type="button"
+            className={styles.replay}
+            onClick={() => setReplay(true)}
+          >
+            ✈ Повторить полёт
+          </button>
+        )}
+        {!open && !pending && (
           <SpamAds
             key={progress.run}
             run={progress.run}
@@ -150,7 +166,10 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           </button>
         </dialog>
       </section>
-      {page === "slope" ? (
+      {(page === "flight" || (page === "home" && pending)) && (
+        <Flight key={progress.run} nav={nav} />
+      )}
+      {page === "flight" ? null : page === "slope" ? (
         <Suspense
           fallback={<div className={styles.loading}>Готовим склон…</div>}
         >

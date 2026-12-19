@@ -11,6 +11,7 @@ type Page =
   | "slot"
   | "slope"
   | "gym"
+  | "flight"
   | "prize"
   | "sleep"
   | "note"
@@ -180,6 +181,7 @@ export function useNavigation() {
 
   function push(page: Page) {
     if (page === "home") progress.started = true;
+    if (page === "flight") progress.giftReceived = true;
     if (
       page === "home" ||
       page === "sleep" ||
@@ -215,11 +217,6 @@ export function useNavigation() {
   return {
     page: entry.page,
     rickOpen: entry.page === "rick" || entry.overRick === true,
-    receiveGift: () => {
-      progress.giftReceived = true;
-      save();
-      setEntry({ ...entry });
-    },
     progress,
     push,
     back: () => history.back(),

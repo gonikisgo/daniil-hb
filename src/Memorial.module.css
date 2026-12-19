@@ -271,6 +271,18 @@
 .sleep.gym span {
   font-size: clamp(11px, 3vw, 13px);
 }
+.replay {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 6dvh);
+  border-radius: 28px;
+  font: 600 15px system-ui;
+  padding: 13px 22px;
+  background: #16100fe6;
+  border: 1px solid #f7d8ac;
+  color: #f8deb4;
+  cursor: pointer;
+  z-index: 2;
+}
 .loading {
   position: fixed;
   inset: 0;

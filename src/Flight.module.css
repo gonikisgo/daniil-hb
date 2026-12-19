@@ -1,0 +1,316 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font:
+    14px Tahoma,
+    Verdana,
+    system-ui,
+    sans-serif;
+  z-index: 40;
+  -webkit-user-select: none;
+  user-select: none;
+  isolation: isolate;
+}
+.layer[data-visible="true"] {
+  background: #09071254;
+}
+.layer[data-flying="true"] {
+  z-index: 60;
+}
+.window {
+  width: min(90vw, 366px);
+  box-sizing: border-box;
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
+  box-shadow: 4px 5px #0006;
+  position: relative;
+}
+.layer[data-flying="false"] .window {
+  animation: appear 0.24s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+}
+.banner {
+  width: calc(100% - 6px);
+  display: grid;
+  place-items: center;
+  margin: 3px;
+  cursor: pointer;
+  padding: 18px 0 16px;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  background: linear-gradient(165deg, #002f97, #0084ee 62%, #7edcff);
+  border: 2px inset white;
+}
+.banner strong {
+  font:
+    1000 clamp(18px, 5.75vw, 24px) / 1.14 Arial,
+    sans-serif;
+  color: #fff833;
+  text-shadow:
+    2px 2px #c00,
+    -1px -1px #772118;
+  z-index: 1;
+}
+.banner img {
+  width: 85%;
+  max-height: 36dvh;
+  object-fit: contain;
+  filter: drop-shadow(3px 6px 6px #002656aa);
+}
+.banner b {
+  color: white;
+  background: #d51912;
+  border: 3px outset #ffde93;
+  font:
+    900 18px Arial,
+    sans-serif;
+  padding: 9px 22px;
+  animation: glow 1s infinite alternate;
+}
+@keyframes glow {
+  to {
+    background: #ff4925;
+    box-shadow: 0 0 13px #fff675;
+  }
+}
+.fake {
+  display: grid;
+  place-items: center;
+  background: #b72420;
+  border: 2px outset #fff;
+  color: #fff;
+  width: 38px;
+  height: 38px;
+  font:
+    26px Arial,
+    sans-serif;
+}
+.answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 108px;
+  padding: 0 10px;
+  color: #0f0d0b;
+  font-size: clamp(15px, 4.6vw, 19px);
+}
+.answer b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font:
+    bold 30px Georgia,
+    serif;
+  color: #fff;
+  background: radial-gradient(circle at 30% 20%, #85ceff, #1352be 60%, #001457);
+  box-shadow: 1px 2px 2px #0006;
+}
+.layer canvas,
+.pieces,
+.breaking,
+.sky,
+.touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.layer canvas {
+  z-index: 3;
+}
+.breaking,
+.pieces {
+  display: grid;
+  place-items: center;
+}
+.breaking {
+  z-index: 4;
+  animation: vanish 2.13s step-end forwards;
+}
+.breaking .window {
+  animation: quake 0.085s 11 1.195s alternate;
+}
+@keyframes quake {
+  from {
+    translate: -3px -1px;
+    rotate: -0.6deg;
+  }
+  to {
+    translate: 3px 2px;
+    rotate: 0.5deg;
+  }
+}
+@keyframes vanish {
+  to {
+    visibility: hidden;
+  }
+}
+.pieces {
+  z-index: 2;
+  perspective: 750px;
+}
+.pieces .window {
+  position: absolute;
+  animation: burst 1.18s 2.13s cubic-bezier(0.36, 0.17, 0.58, 0.91) forwards;
+  visibility: hidden;
+}
+@keyframes burst {
+  0% {
+    visibility: visible;
+    opacity: 1;
+  }
+  to {
+    visibility: hidden;
+    transform: translate3d(var(--dx), var(--dy), 280px) rotate(var(--turn))
+      rotateX(120deg);
+    opacity: 0;
+  }
+}
+.sky {
+  background:
+    radial-gradient(
+      circle at 83% 24%,
+      #fffde6 0%,
+      #fffbdd99 3%,
+      #ffffff26 17%,
+      transparent 33%
+    ),
+    linear-gradient(#014087, #1887d4 29%, #8cceee 53%, #ffebd4 66%, #e0f6ff 81%);
+  animation: tear 1.08s 2.13s cubic-bezier(0.23, 0.69, 0.34, 1) both;
+}
+@keyframes tear {
+  from {
+    clip-path: circle(0%);
+  }
+  to {
+    clip-path: circle(76%);
+  }
+}
+.clouds {
+  position: absolute;
+  inset: auto 0 0;
+  height: 38dvh;
+  background: url("/flight-clouds.webp") repeat-x 0 0;
+  background-size: auto 100%;
+  animation: drift 62s infinite linear;
+  opacity: 0.72;
+}
+.clouds:nth-child(2) {
+  height: 43dvh;
+  opacity: 0.94;
+  animation-duration: 38s;
+  animation-delay: -18s;
+}
+.clouds:nth-child(3) {
+  height: 48dvh;
+  bottom: -17%;
+  opacity: 0.95;
+  animation-duration: 19s;
+  animation-delay: -4s;
+}
+@keyframes drift {
+  to {
+    background-position-x: calc(-2048 / 840 * 100dvh * 0.38);
+  }
+}
+.clouds:nth-child(2) {
+  animation-name: middle;
+}
+.clouds:nth-child(3) {
+  animation-name: near;
+}
+@keyframes middle {
+  to {
+    background-position-x: calc(-2048 / 840 * 100dvh * 0.43);
+  }
+}
+@keyframes near {
+  to {
+    background-position-x: calc(-2048 / 840 * 100dvh * 0.48);
+  }
+}
+.fallback {
+  width: min(110vw, 80dvh);
+  z-index: 3;
+  animation:
+    approach 2.2s 2.13s both,
+    soar 5s 4.33s infinite alternate ease-in-out;
+}
+@keyframes approach {
+  0% {
+    scale: 0;
+  }
+  40% {
+    scale: 1.55;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes soar {
+  to {
+    translate: 0 -4dvh;
+    rotate: -7deg;
+  }
+}
+.layer .touch {
+  z-index: 5;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  touch-action: manipulation;
+}
+.tools {
+  position: absolute;
+  left: 15px;
+  right: 15px;
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+}
+.tools button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #102e5099;
+  cursor: pointer;
+  color: #fff;
+  border: 1px solid #fff6;
+  font-size: 21px;
+}
+.tools button:first-child {
+  font:
+    36px / 38px Georgia,
+    serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .breaking .window,
+  .pieces .window,
+  .clouds,
+  .banner b {
+    animation: none;
+  }
+  .sky,
+  .fallback {
+    animation: fade 0.5s 2.13s both;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
