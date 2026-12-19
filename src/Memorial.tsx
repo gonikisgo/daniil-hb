@@ -45,9 +45,12 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
               push("sleep");
             }}
           >
-            <i className={styles.ballIcon} aria-hidden="true">
-              <i>8</i>
-            </i>
+            <img
+              className={styles.head}
+              src={mediaUrl("sleep/icon.jpg")}
+              alt=""
+              draggable={false}
+            />
             <i aria-hidden="true">Zzz</i>
             <span>Спи спокойно</span>
             {visited && <b aria-hidden="true">✓</b>}
@@ -94,11 +97,6 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             <span>Жим 100 кг</span>
             {progress.visited.includes("gym") && <b aria-hidden="true">✓</b>}
           </button>
-          {sections.slice(4).map((id, index) => (
-            <button type="button" disabled key={id} className={styles.bubble}>
-              {index + 5}
-            </button>
-          ))}
         </div>
         {!open && (
           <SpamAds

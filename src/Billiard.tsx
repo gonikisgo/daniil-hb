@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import styles from "./Billiard.module.css";
+import { clack } from "./billiardSound";
 import {
   type Ball,
   breakRack,
@@ -19,7 +20,6 @@ import {
 } from "./billiards";
 import { mediaUrl } from "./mediaUrl";
 import type { useNavigation } from "./navigation";
-import { play } from "./sounds";
 
 const entries = [
   { id: 2, date: "22.11.2024" },
@@ -47,20 +47,11 @@ const entries = [
 
 type Phase = "idle" | "flight" | "settled";
 
-// Real russian-billiard (пузы) colours: the fifteen object balls are white
-// with printed numbers, and the only coloured ball is the dark wine-red cue
-// (биток). The videos stay hidden inside until the break reveals them.
-const FACES = {
-  object:
-    "radial-gradient(circle at 32% 28%, #ffffff, #f4eede 55%, #c8bda4 92%)",
-  cue: "radial-gradient(circle at 32% 28%, #c25a63, #8e2434 52%, #4e1220 92%)",
-};
-
 export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { push, page, back } = nav;
   const [phase, setPhase] = useState<Phase>("idle");
   const [revealed, setRevealed] = useState(false);
-  const [aim, setAim] = useState({ rot: 0, pull: 0 });
+  const [pull, setPull] = useState(0);
   const [striking, setStriking] = useState(false);
   const [shake, setShake] = useState(false);
   const [geom, setGeom] = useState<Geometry | null>(null);
@@ -72,19 +63,18 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const ballEls = useRef<(HTMLButtonElement | null)[]>([]);
   const dropEls = useRef<(HTMLSpanElement | null)[]>([]);
   const shadowEls = useRef<(HTMLSpanElement | null)[]>([]);
-  const videoEls = useRef<(HTMLVideoElement | null)[]>([]);
+  const audio = useRef<AudioContext | null>(null);
   const raf = useRef(0);
   const last = useRef(0);
-  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const dragStart = useRef<{ id: number; y: number } | null>(null);
   const flight = useRef({
     t: 0,
     power: 0,
     impacted: false,
     launched: false,
-    dx: 0,
-    dy: -1,
+    after: 0,
   });
-  const polish = useRef(0);
+
   const phaseRef = useRef<Phase>("idle");
   const drawn = useRef<{ x: number; y: number; z: number }[]>([]);
   const selected =
@@ -97,10 +87,13 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     const next: Geometry = {
       w: box.width,
       h: box.height,
-      r: Math.max(14, Math.min(Math.min(box.width / 11, box.height / 15), 40)),
+      r: Math.max(
+        14,
+        Math.min(Math.min(box.width / 11.6, box.height / 17.8), 40),
+      ),
       cx: box.width / 2,
-      apexY: box.height * 0.56,
-      cueY: box.height * 0.82,
+      apexY: box.height * 0.55,
+      cueY: box.height * 0.75,
     };
     geomRef.current = next;
     return next;
@@ -115,11 +108,17 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       // settled table costs the main thread nothing.
       if (prev && prev.x === b.x && prev.y === b.y && prev.z === b.z) return;
       drawn.current[i] = { x: b.x, y: b.y, z: b.z };
-      el.style.transform = `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0)`;
+      el.style.setProperty(
+        "--position",
+        `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0)`,
+      );
       el.style.zIndex = String(20 + Math.round(b.z / 8));
       const drop = dropEls.current[i];
       if (drop)
-        drop.style.transform = `translateY(${(-b.z * 0.55).toFixed(1)}px) scale(${(1 + b.z / 1500).toFixed(3)})`;
+        drop.style.setProperty(
+          "--lift",
+          `translateY(${(-b.z * 0.55).toFixed(1)}px) scale(${(1 + b.z / 1500).toFixed(3)})`,
+        );
       const shadow = shadowEls.current[i];
       if (shadow) {
         shadow.style.transform = `scale(${(1 + b.z / 1300).toFixed(3)})`;
@@ -140,6 +139,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       const updated = measure();
       if (!updated) return;
       setGeom(updated);
+      drawn.current = [];
       if (phaseRef.current === "idle") rack(ballsRef.current, updated);
       else
         for (const b of ballsRef.current) {
@@ -148,8 +148,9 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
         }
       draw();
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const observer = new ResizeObserver(onResize);
+    if (felt.current) observer.observe(felt.current);
+    return () => observer.disconnect();
   }, [measure, draw]);
 
   // Park the balls where the rack left them as soon as their elements mount.
@@ -157,37 +158,18 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     if (balls.length) draw();
   }, [balls, draw]);
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(raf.current);
+      void audio.current?.close();
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     if (selected) dialog.current?.showModal();
     else dialog.current?.close();
   }, [selected]);
-
-  // Show the posters on impact. Start decoders in batches after the physics
-  // finishes and pause the whole table while the dialog is open.
-  useEffect(() => {
-    if (phase !== "settled" || selected) return;
-    const videos = videoEls.current.filter((v): v is HTMLVideoElement => !!v);
-    let stopped = false;
-    const timers = videos.map((video, i) =>
-      window.setTimeout(
-        () => {
-          void video.play().catch(() => {
-            if (stopped) return;
-            video.muted = true;
-            void video.play().catch(() => {});
-          });
-        },
-        Math.floor(i / 4) * 90,
-      ),
-    );
-    return () => {
-      stopped = true;
-      timers.forEach(clearTimeout);
-      for (const video of videos) video.pause();
-    };
-  }, [phase, selected]);
 
   function step(g: Geometry, dt: number) {
     const f = flight.current;
@@ -208,14 +190,13 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             1200,
             Math.max(200, dist / (0.55 - f.power * 0.25)),
           );
-          cue.vx = f.dx * speed;
-          cue.vy = f.dy * speed;
+          cue.vx = 0;
+          cue.vy = -speed;
+          clack(audio.current, f.power, false);
           cue.asleep = false;
           cue.rest = 0;
         }
       } else {
-        // Contact with the apex ends the stroke in a smash; a cue that rolls
-        // to rest without finding the rack wakes Данил anyway.
         const near = Math.hypot(cue.x - g.cx, cue.y - g.apexY) <= g.r * 2.15;
         const arriving =
           Math.hypot(
@@ -236,7 +217,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           );
           deflectCue(cue, ix / il, iy / il);
 
-          // The smash is what turns solid billiard balls into Данил-кружки.
+          clack(audio.current, f.power, true);
           setRevealed(true);
           setShake(true);
           window.setTimeout(() => setShake(false), 340);
@@ -244,20 +225,13 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       }
     }
     simulate(ballsRef.current, g, dt);
-    if (f.t > 7.5)
-      for (const b of ballsRef.current)
-        if (b.z === 0) {
-          b.asleep = true;
-          b.vx = 0;
-          b.vy = 0;
-        }
-    if (f.impacted && ballsRef.current.every((b) => b.asleep)) {
-      polish.current += dt;
-      if (polish.current >= 0.18) {
+    if (f.impacted) {
+      f.after += dt;
+      if (f.after >= 1.85) {
         phaseRef.current = "settled";
         setPhase("settled");
       }
-    } else polish.current = 0;
+    }
   }
 
   function frame(now: number) {
@@ -279,75 +253,55 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       raf.current = requestAnimationFrame(frame);
   }
 
-  function strike(dx: number, dy: number, power: number) {
+  function strike(power: number) {
     if (phaseRef.current !== "idle" || !geomRef.current) return;
-    play("click");
+    try {
+      audio.current ??= new AudioContext();
+      void audio.current.resume().catch(() => {});
+    } catch {
+      /* Audio may be unavailable in an embedded browser. */
+    }
     setStriking(true);
     window.setTimeout(() => setStriking(false), 320);
-    // The launch itself waits for the stick lunge inside the frame loop.
-    flight.current = { t: 0, power, impacted: false, launched: false, dx, dy };
-    polish.current = 0;
+    flight.current = {
+      t: 0,
+      power,
+      impacted: false,
+      launched: false,
+      after: 0,
+    };
     phaseRef.current = "flight";
     setPhase("flight");
-    dragStart.current = null;
-    setAim({ rot: 0, pull: 0 });
-    cancelAnimationFrame(raf.current);
     last.current = performance.now();
     raf.current = requestAnimationFrame(frame);
   }
 
-  // Slingshot stroke: pull anywhere around the cue ball; the strike flies the
-  // opposite way with power from the pull length.
   function cueDown(event: PointerEvent<HTMLButtonElement>) {
-    if (phaseRef.current !== "idle" || !event.isPrimary) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (phaseRef.current !== "idle" || !event.isPrimary || event.button !== 0)
+      return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragStart.current = { x: event.clientX, y: event.clientY };
+    dragStart.current = { id: event.pointerId, y: event.clientY };
+  }
+  function strength(y: number) {
+    const distance = Math.max(0, y - (dragStart.current?.y ?? y));
+    return Math.min(
+      1,
+      distance / Math.min(76, (geomRef.current?.h ?? 500) * 0.14),
+    );
   }
   function cueMove(event: PointerEvent<HTMLButtonElement>) {
-    if (!dragStart.current) return;
-    const dx = event.clientX - dragStart.current.x;
-    const dy = event.clientY - dragStart.current.y;
-    const len = Math.hypot(dx, dy);
-    setAim({
-      rot: len > 4 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0,
-      pull: Math.min(len, 80) / 80,
-    });
+    if (dragStart.current?.id === event.pointerId)
+      setPull(strength(event.clientY));
   }
   function cueUp(event: PointerEvent<HTMLButtonElement>) {
-    if (!dragStart.current || !event.isPrimary) return;
-    const dx = event.clientX - dragStart.current.x;
-    const dy = event.clientY - dragStart.current.y;
-    const len = Math.hypot(dx, dy);
-    dragStart.current = null;
-    const g = geomRef.current;
-    if (!g) return;
-    setAim({ rot: 0, pull: 0 });
-    if (len < 8) {
-      // A plain tap is a quick shot straight at the rack.
-      const cue = ballsRef.current[ballsRef.current.length - 1];
-      const tx = g.cx - cue.x;
-      const ty = g.apexY - cue.y;
-      const tl = Math.hypot(tx, ty) || 1;
-      strike(tx / tl, ty / tl, 0.8);
-      return;
-    }
-    strike(-dx / len, -dy / len, Math.max(0.15, Math.min(len, 80) / 80));
+    if (dragStart.current?.id !== event.pointerId) return;
+    const power = strength(event.clientY);
+    cueCancel();
+    if (power >= 0.25) strike(power);
   }
   function cueCancel() {
     dragStart.current = null;
-    setAim({ rot: 0, pull: 0 });
-  }
-
-  // Direction from the cue ball to the rack apex, for taps and keyboard.
-  function rackAim(): [number, number, number] {
-    const g = geomRef.current;
-    const cue = ballsRef.current[ballsRef.current.length - 1];
-    if (!g || !cue) return [0, -1, 0.85];
-    const tx = g.cx - cue.x;
-    const ty = g.apexY - cue.y;
-    const tl = Math.hypot(tx, ty) || 1;
-    return [tx / tl, ty / tl, 0.85];
+    setPull(0);
   }
 
   function rerack() {
@@ -355,12 +309,6 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
 
     const g = geomRef.current;
     if (g) rack(ballsRef.current, g);
-    for (const video of videoEls.current) {
-      if (!video) continue;
-      video.pause();
-      video.muted = false;
-      video.currentTime = 0;
-    }
     phaseRef.current = "idle";
     setPhase("idle");
     setRevealed(false);
@@ -379,6 +327,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       aria-label="Бильярдный стол"
       data-phase={phase}
       data-revealed={revealed}
+      data-pulling={pull > 0}
     >
       <header>
         <button type="button" onClick={back} aria-label="Назад">
@@ -406,6 +355,14 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       <div className={styles.stage}>
         <div className={styles.frame} data-shake={shake}>
           <div className={styles.felt} ref={felt}>
+            <div className={styles.pockets} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
             {geom && (
               <div className={styles.balls} data-phase={phase}>
                 {balls.map((ball, i) => (
@@ -421,17 +378,19 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                     style={
                       {
                         "--ring": ball.cue ? "#9c2f40" : "#f4eedd",
-                        "--face": ball.cue ? FACES.cue : FACES.object,
-                        width: geom.r * 2,
-                        height: geom.r * 2,
-                        fontSize: geom.r * 0.62,
+                        "--col": i % 4,
+                        "--row": Math.floor(i / 4),
+                        "--diameter":
+                          Math.min(
+                            (geom.w - 20) / 4 - 10,
+                            (geom.h - 28) / 4 - 26,
+                            88,
+                          ) + "px",
+                        "--size": geom.r * 2 + "px",
                       } as CSSProperties
                     }
                     aria-label={`Кружок ${ball.num} от ${entries[i].date}`}
-                    onClick={() => {
-                      play("click");
-                      push(ball.id);
-                    }}
+                    onClick={() => push(ball.id)}
                   >
                     <span
                       className={styles.shadow}
@@ -447,21 +406,15 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                       }}
                       aria-hidden="true"
                     >
-                      <video
-                        ref={(el) => {
-                          videoEls.current[i] = el;
-                        }}
-                        src={mediaUrl(entries[i].video)}
-                        poster={mediaUrl(entries[i].poster)}
-                        loop
-                        playsInline
-                        preload="none"
-                      >
-                        <track kind="captions" />
-                      </video>
-                      <span className={styles.num}>{ball.num}</span>
+                      <img
+                        data-dim={[1, 5, 8, 14].includes(ball.id)}
+                        src={mediaUrl(entries[i].poster)}
+                        alt=""
+                        draggable={false}
+                      />
                       <span className={styles.gloss} />
                     </span>
+                    <span className={styles.date}>{entries[i].date}</span>
                   </button>
                 ))}
               </div>
@@ -470,13 +423,17 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
               <button
                 type="button"
                 className={`${styles.cue} ${striking ? styles.striking : ""}`}
-                aria-label="Ударить по кию — разбудить Данила"
-                style={{
-                  left: geom.cx,
-                  top: geom.cueY,
-                  width: geom.r * 4.4,
-                  height: geom.r * 4.4,
-                }}
+                aria-label="Ударить по кию — потяни вниз и отпусти"
+                style={
+                  {
+                    left: geom.cx,
+                    top: geom.cueY - geom.r * 1.35,
+                    width: Math.max(108, geom.r * 4.4),
+                    height: geom.h - geom.cueY + geom.r * 1.35,
+                    "--tip": geom.r * 2.35 + 6 + "px",
+                    "--pull": pull * geom.h * 0.095 + "px",
+                  } as CSSProperties
+                }
                 onPointerDown={cueDown}
                 onPointerMove={cueMove}
                 onPointerUp={cueUp}
@@ -488,22 +445,11 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                     (event.key === " " || event.key === "Enter")
                   ) {
                     event.preventDefault();
-                    const [dx, dy, power] = rackAim();
-                    strike(dx, dy, power);
+                    strike(0.85);
                   }
                 }}
               >
-                <span
-                  className={styles.stickWrap}
-                  aria-hidden="true"
-                  style={{
-                    height: Math.min(geom.h * 0.22, 140),
-                    transform: `rotate(${aim.rot}deg) translateY(${aim.pull * 46}px)`,
-                    transition: dragStart.current
-                      ? "none"
-                      : "transform 90ms ease-out",
-                  }}
-                >
+                <span className={styles.stickWrap} aria-hidden="true">
                   <span className={styles.lunge}>
                     <span className={styles.stick} />
                   </span>
@@ -515,18 +461,20 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       </div>
       <div className={styles.bar}>
         {phase === "idle" && (
-          <p className={styles.hint}>
-            Тяни кий в любую сторону и отпускай — разбуди Данила
-          </p>
-        )}
-        {phase === "flight" && <p className={styles.hint}>Шары летят…</p>}
-        {phase === "settled" && (
           <>
-            <p className={styles.hint}>Нажми на шар — посмотришь сон Данила</p>
-            <button type="button" className={styles.again} onClick={rerack}>
-              Ещё раз
-            </button>
+            <div className={styles.meter} aria-hidden="true">
+              <i style={{ transform: `scaleX(${pull})` }} />
+            </div>
+            <p className={styles.hint}>
+              {pull >= 0.25 ? "Отпускай!" : "Потяни кий вниз и отпусти"}
+            </p>
           </>
+        )}
+        {phase === "flight" && <p className={styles.hint}>Даня, подъём!</p>}
+        {phase === "settled" && (
+          <button type="button" className={styles.again} onClick={rerack}>
+            Ещё раз
+          </button>
         )}
       </div>
       <dialog

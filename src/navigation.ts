@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import { play } from "./sounds";
 
-export const sections = [
-  "sleep",
-  "slot",
-  "slope",
-  "gym",
-  "fifth",
-  "sixth",
-] as const;
+export const sections = ["sleep", "slot", "slope", "gym"] as const;
 export type Section = (typeof sections)[number];
 type Page =
   | "intro"

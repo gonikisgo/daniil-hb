@@ -1,6 +1,21 @@
 import { expect, type Page, test } from "@playwright/test";
 
 test.describe.configure({ timeout: 60000 });
+async function pullCue(page: Page) {
+  const cue = page.getByRole("button", { name: /Ударить по кию/ });
+  await expect(cue).toHaveCSS("touch-action", "none");
+  await cue.tap();
+  await expect(page.locator("section[data-phase=idle]")).toBeVisible();
+  const box = await cue.boundingBox();
+  if (!box) throw Error("Missing cue");
+  const x = box.x + box.width / 2,
+    y = box.y + box.height * 0.38;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 54, { steps: 6 });
+  await expect(page.locator("[data-pulling=true]")).toBeVisible();
+  await page.mouse.up();
+}
 async function clearSpam(page: Page) {
   const ads = page.locator("[data-spam]");
   for (let i = 0; i < 12 && (await ads.count()) > 0; i++) {
@@ -47,11 +62,8 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     timeout: 8500,
   });
   await clearSpam(page);
-  for (const slot of (await slots.all()).slice(0, 4))
-    await expect(slot).toBeEnabled();
-  for (const slot of (await slots.all()).slice(4)) {
-    await expect(slot).toBeDisabled();
-  }
+  await expect(slots).toHaveCount(4);
+  for (const slot of await slots.all()) await expect(slot).toBeEnabled();
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -80,21 +92,30 @@ test("a short tap keeps the card, a full hold fades to black", async ({
     table.getByRole("button", { name: /^Кружок \d+ от \d{2}\.\d{2}\.\d{4}$/ }),
   ).toHaveCount(16);
   const fifth = table.getByRole("button", { name: "Кружок 5 от 17.01.2025" });
-  const racked = await fifth.boundingBox();
-  await table.getByRole("button", { name: /Ударить по кию/ }).tap();
+  await expect(table.locator("img")).toHaveCount(16);
+  await pullCue(page);
   await expect(table).toHaveAttribute("data-revealed", "true");
   await expect(table).toHaveAttribute("data-phase", "settled", {
     timeout: 20_000,
   });
-  // The break physically scattered the balls away from the rack.
-  const scattered = await fifth.boundingBox();
-  if (!racked || !scattered) throw Error("Missing ball");
-  expect(
-    Math.hypot(scattered.x - racked.x, scattered.y - racked.y),
-  ).toBeGreaterThan(4);
-  // Dispatched like the spam popups: a settled ball can rest against a
-  // neighbour and a physical tap would fight over the exact centre point.
-  await fifth.dispatchEvent("click");
+  await expect
+    .poll(async () =>
+      table.locator("[data-cue]").evaluateAll((nodes) => {
+        const cells = nodes.map((n) => n.getBoundingClientRect());
+        return cells.every(
+          (cell, i) =>
+            cell.width >= 44 &&
+            Math.abs(cell.x - cells[i % 4].x) < 1 &&
+            Math.abs(cell.y - cells[i - (i % 4)].y) < 1 &&
+            (i % 4 === 0 || cell.left > cells[i - 1].right) &&
+            (i < 4 || cell.top > cells[i - 4].bottom + 14),
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(table.locator("video")).toHaveCount(0);
+  await expect(table.getByText("17.01.2025")).toBeVisible();
+  await fifth.tap();
   await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await expect(page.locator("video[controls]")).toHaveCount(0);
   await page
@@ -134,14 +155,12 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await page.goForward();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
-  await table.getByRole("button", { name: /Ударить по кию/ }).tap();
+  await pullCue(page);
   await expect(table).toHaveAttribute("data-phase", "settled", {
     timeout: 20_000,
   });
   // The cue ball itself holds кружок 16; opening it and going back must work.
-  await table
-    .getByRole("button", { name: "Кружок 16 от 29.07.2026" })
-    .dispatchEvent("click");
+  await table.getByRole("button", { name: "Кружок 16 от 29.07.2026" }).tap();
   await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog").locator("video")).toHaveCount(0);
@@ -163,7 +182,7 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
   await page.goForward();
   const settings = page.getByRole("button", { name: "Прогресс и настройки" });
-  await expect(settings).toContainText("1/6");
+  await expect(settings).toContainText("1/4");
   await expect(page.locator("[data-kind=sleep]")).toHaveCount(1);
   await clearSpam(page);
   await settings.tap();
