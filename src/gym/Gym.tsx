@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { markCompleted, saveGymBest } from "../navigation";
+import { gymLines, preloadVoice } from "../voice";
 import { gymSound } from "./audio";
 import s from "./Gym.module.css";
 import { advance, beerUp, createRun, drink, quips, tap, weights } from "./run";
@@ -37,6 +38,7 @@ export default function Gym({
     setPhase(next);
   }, []);
 
+  useEffect(() => preloadVoice(gymLines), []);
   useEffect(() => {
     if (!canvas.current) return;
     try {
@@ -62,10 +64,11 @@ export default function Gym({
         else
           for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
             advance(r, Math.min(remaining, 1 / 60), (kind) => {
-              sound.current?.event(kind);
+              sound.current?.event(kind, r);
               if (kind === "rep" && r.time80) setRecord(saveGymBest(r.time80));
             });
         if (r.done) {
+          sound.current?.result();
           markCompleted("gym");
           change("result");
         }
@@ -103,7 +106,7 @@ export default function Gym({
         e.preventDefault();
         if (run.current.rest || run.current.ending) return;
         tap(run.current);
-        sound.current?.tap();
+        sound.current?.tap(run.current);
       }
     };
     const visibility = () => {
@@ -135,6 +138,7 @@ export default function Gym({
       try {
         sound.current ??= gymSound();
         sound.current.resume();
+        if (phase !== "pause") sound.current.start(phase === "result");
       } catch {
         setMute(true);
       }
@@ -152,11 +156,11 @@ export default function Gym({
     const nx = (e.clientX - box.left) / box.width;
     const ny = (e.clientY - box.top) / box.height;
     if (view.current?.pickBeer(nx, ny) && drink(run.current)) {
-      sound.current?.beer();
+      sound.current?.beer(run.current);
       setBeerCount((key) => key + 1);
     } else {
       tap(run.current);
-      sound.current?.tap();
+      sound.current?.tap(run.current);
     }
     refresh(performance.now());
   }

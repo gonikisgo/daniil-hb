@@ -3,8 +3,8 @@ export const goalIndex = weights.length - 1;
 export const quips = [
   "Гриф тоже считается.",
   "Да я так пакеты ношу.",
-  "Пацаны, вы снимаете?",
-  "Добавь ещё двадцатку.",
+  "Ты хоть запись нажал?",
+  "Кидай ещё двадцатку.",
 ];
 export type EventKind = "rep" | "fail" | "crush" | "strain" | "load";
 export function createRun() {

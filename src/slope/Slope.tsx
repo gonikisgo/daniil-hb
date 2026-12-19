@@ -7,6 +7,7 @@ import {
 } from "react";
 import { mediaUrl } from "../mediaUrl";
 import { markCompleted, saveBest } from "../navigation";
+import { preloadVoice, slopeLines } from "../voice";
 import { slopeSound } from "./audio";
 import { advance, createRun, duration, liters } from "./run";
 import s from "./Slope.module.css";
@@ -35,6 +36,7 @@ export default function Slope({
     mode.current = next;
     setPhase(next);
   }, []);
+  useEffect(() => preloadVoice(slopeLines), []);
   useEffect(() => {
     if (!canvas.current) return;
     let view: ReturnType<typeof world>;
@@ -61,7 +63,7 @@ export default function Slope({
 
         for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
           advance(r, Math.min(remaining, 1 / 60), (kind) =>
-            sound.current?.event(kind),
+            sound.current?.event(kind, r),
           );
         if (now - lastUI > 65) {
           lastUI = now;

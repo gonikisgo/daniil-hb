@@ -1,7 +1,15 @@
-import type { EventKind } from "./run";
+import { gymLines, gymVoice, type Line, voicePlayer } from "../voice";
+import type { EventKind, Run } from "./run";
 
 export function gymSound() {
   const ctx = new AudioContext();
+  const player = voicePlayer(ctx, gymLines);
+  // While muted the context is suspended: skip lines instead of piling them up.
+  let live = true;
+  const voice = gymVoice(
+    (line: Line) => (live ? player.say(line) : 0),
+    player.busy,
+  );
   function ping(
     hz: number,
     len: number,
@@ -23,14 +31,29 @@ export function gymSound() {
     osc.stop(t + len);
   }
   return {
-    tap() {
+    start(retry: boolean) {
+      player.stop();
+      // The first line may still be decoding right after the page opens.
+      let tries = 0;
+      const attempt = () => {
+        if (!live || ctx.state === "closed" || player.busy()) return;
+        if (!voice.start(retry) && tries++ < 20) setTimeout(attempt, 100);
+      };
+      attempt();
+    },
+    result() {
+      voice.result();
+    },
+    tap(r: Run) {
+      voice.tap(r);
       ping(115, 0.08, 0, 50, "sine", 0.09);
     },
     rep() {
       ping(620, 0.11);
       ping(930, 0.17, 0.09);
     },
-    beer() {
+    beer(r: Run) {
+      voice.beer(r);
       // Glug, glug, fizz.
       ping(480, 0.09, 0, 240, "sine", 0.16);
       ping(400, 0.09, 0.11, 200, "sine", 0.16);
@@ -41,7 +64,8 @@ export function gymSound() {
       ping(170, 0.5, 0, 42, "sawtooth", 0.16);
       ping(88, 0.6, 0.06, 30, "sine", 0.22);
     },
-    event(kind: EventKind) {
+    event(kind: EventKind, r: Run) {
+      voice.event(kind, r);
       if (kind === "rep") this.rep();
       if (kind === "fail") this.fail();
       if (kind === "load") {
@@ -60,9 +84,11 @@ export function gymSound() {
       }
     },
     pause() {
+      live = false;
       void ctx.suspend();
     },
     resume() {
+      live = true;
       void ctx.resume();
     },
     dispose() {

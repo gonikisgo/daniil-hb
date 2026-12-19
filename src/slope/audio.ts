@@ -1,8 +1,11 @@
+import { slopeLines, slopeVoice, voicePlayer } from "../voice";
 import type { Run } from "./run";
 import type { Kind } from "./world";
 
 export function slopeSound() {
   const ctx = new AudioContext();
+  const player = voicePlayer(ctx, slopeLines);
+  const voice = slopeVoice(player.say);
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -93,12 +96,16 @@ export function slopeSound() {
         step = 0;
         next = now;
         previous = -1;
+        player.stop();
       }
+      voice.update(t);
       if (t < 82.8) {
         if (next < now - 0.25) next = now;
         while (next < now + 0.22) beat();
       }
-      music.gain.setTargetAtTime(t < 82.8 ? 0.68 : 0, now, 0.08);
+      // Duck the music under his voice.
+      const level = player.busy() ? 0.3 : 0.68;
+      music.gain.setTargetAtTime(t < 82.8 ? level : 0, now, 0.08);
       const flying = t >= 83 || (t >= 44 && t < 45.4);
       const silent = t >= 86.57;
       wind.frequency.setTargetAtTime(170 + speed * 32, now, 0.1);
@@ -128,7 +135,8 @@ export function slopeSound() {
       }
       previous = t;
     },
-    event(kind: Kind) {
+    event(kind: Kind, r: Run) {
+      voice.event(kind, r);
       if (kind === "beer") {
         tone(920, 0.086, 0, 340, 0.22);
         noise("highpass", 3300, ctx.destination, 0.02, 0.4, 0.15);
