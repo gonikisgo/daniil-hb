@@ -1,258 +1,135 @@
-// Pure physics for the wake-up break: a top-down table plane (x, y) plus a
-// height (z), so struck balls pop into the air and fall back onto the felt
-// like real bullets from a break. No DOM and no React here — the vitest suite
-// runs the same simulation headless.
-
-export type Ball = {
-  id: number;
-  num: number;
-  cue: boolean;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  z: number;
-  vz: number;
-  r: number;
-  asleep: boolean;
-  rest: number;
-};
-
-export type Geometry = {
-  w: number;
-  h: number;
-  r: number;
-  cx: number;
-  apexY: number;
-  cueY: number;
-};
-
-export const GRAVITY = 2400;
-const FLOOR_E = 0.42;
-const WALL_E = 0.5;
-const BALL_E = 0.45;
-const FRICTION = 1.9;
-const SPEED_CAP = 2400;
-const SUBSTEPS = 3;
-
-export function createBalls(ids: number[]): Ball[] {
-  return ids.map((id, i) => ({
-    id,
-    num: i + 1,
-    cue: i === ids.length - 1,
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    z: 0,
-    vz: 0,
-    r: 0,
-    asleep: true,
-    rest: 0,
-  }));
-}
-
-// A triangle rack pointing at the cue: row 1 is the apex ball nearest the
-// striker, each following row sits one row height further up the table.
-export function rackPositions(
-  count: number,
-  r: number,
-  cx: number,
-  apexY: number,
-) {
-  const gap = r * 2 + 1.5;
-  const rowH = gap * 0.87;
-  const pts: { x: number; y: number }[] = [];
-  for (let row = 1; pts.length < count; row++) {
-    for (let j = 0; j < row && pts.length < count; j++) {
-      pts.push({
-        x: cx + (j - (row - 1) / 2) * gap,
-        y: apexY - (row - 1) * rowH,
+export const width = 340;
+export const pockets = (h: number) =>
+  [0, h / 2, h].flatMap((y) => [
+    { x: 0, y },
+    { x: width, y },
+  ]);
+export function rack(h: number) {
+  const r = Math.min(25, h * 0.049);
+  const balls = [];
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col <= row; col++) {
+      balls.push({
+        x: 170 + (col - row / 2) * (2 * r + 0.35),
+        y: h * 0.53 - row * (2 * r + 0.35) * Math.sqrt(0.75),
+        vx: 0,
+        vy: 0,
+        sunk: false,
+        spin: 0,
       });
     }
   }
-  return pts;
+  balls.push({ x: 170, y: h * 0.76, vx: 0, vy: 0, sunk: false, spin: 0 });
+  return { balls, h, r, hit: false, angle: 0, power: 0 };
 }
-
-// Park every ball: the racked ones in the triangle, the cue ball on the head
-// spot. Everything falls asleep so the table is calm before the strike.
-export function rack(balls: Ball[], g: Geometry): void {
-  const pts = rackPositions(
-    balls.reduce((n, b) => n + (b.cue ? 0 : 1), 0),
-    g.r,
-    g.cx,
-    g.apexY,
+export type Table = ReturnType<typeof rack>;
+export function shoot(t: Table) {
+  const cue = t.balls[15];
+  const speed = 320 + 1250 * t.power;
+  cue.vx = Math.sin(t.angle) * speed;
+  cue.vy = -Math.cos(t.angle) * speed;
+}
+function nearPocket(x: number, y: number, h: number, r: number) {
+  const edge = Math.min(x, width - x);
+  return (
+    (edge <= r && Math.abs(y - h / 2) < r * 0.93) ||
+    (edge <= r * 1.25 && Math.min(y, h - y) <= r * 1.25)
   );
-  let k = 0;
-  for (const b of balls) {
-    b.r = g.r;
-    b.vx = 0;
-    b.vy = 0;
-    b.z = 0;
-    b.vz = 0;
-    b.asleep = true;
-    b.rest = 0;
-    if (b.cue) {
-      b.x = g.cx;
-      b.y = g.cueY;
+}
+// Integrate on the cloth in short steps to keep fast shots from tunneling.
+export function step(t: Table, dt: number) {
+  const { r, h, balls } = t;
+  let impact = 0;
+  for (const a of balls) {
+    if (a.sunk) continue;
+    const speed = Math.hypot(a.vx, a.vy);
+    if (!speed) continue;
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+    a.spin += ((speed * dt) / r) * Math.sign(a.vx || a.vy);
+    const drag = Math.max(0, 1 - dt * (0.76 + 113 / speed));
+    a.vx *= drag;
+    a.vy *= drag;
+    if (nearPocket(a.x, a.y, h, r)) {
+      a.sunk = true;
+      a.vx = a.vy = 0;
       continue;
     }
-    const p = pts[k++];
-    b.x = p.x;
-    b.y = p.y;
-  }
-}
-
-// The break: every racked ball pops up (vz) and is flung radially away from
-// the impact point, harder with more cue power. `random` is injectable so
-// tests stay deterministic.
-export function breakRack(
-  balls: Ball[],
-  impact: { x: number; y: number },
-  power: number,
-  random: () => number = Math.random,
-): void {
-  for (const b of balls) {
-    if (b.cue) continue;
-    const dx = b.x - impact.x;
-    const dy = b.y - impact.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const push = (420 + power * 640) * (0.55 + random() * 0.9);
-    b.vx = (dx / d) * push + (random() - 0.5) * 180;
-    b.vy = (dy / d) * push + (random() - 0.5) * 180;
-    b.vz = 560 + random() * 840 + power * 300;
-    b.asleep = false;
-    b.rest = 0;
-  }
-}
-
-// After the smash the cue ball squirts back against its incoming direction
-// (ix, iy is the unit vector it travelled along), with a random sideways kick.
-export function deflectCue(
-  cue: Ball,
-  ix: number,
-  iy: number,
-  random: () => number = Math.random,
-): void {
-  const back = 240 + random() * 380;
-  cue.vx = -ix * back + (random() - 0.5) * 300;
-  cue.vy = -iy * back + (random() - 0.5) * 300;
-  cue.asleep = false;
-  cue.rest = 0;
-}
-
-export function simulate(balls: Ball[], g: Geometry, dt: number): void {
-  const h = dt / SUBSTEPS;
-  for (let s = 0; s < SUBSTEPS; s++) {
-    for (const b of balls) {
-      if (b.asleep) continue;
-      // Only a landing loses energy to a bounce. Rolling friction is time-based.
-      if (b.z > 0 || b.vz !== 0) {
-        b.vz -= GRAVITY * h;
-        b.z += b.vz * h;
-        if (b.z <= 0) {
-          b.z = 0;
-          if (b.vz < 0) {
-            b.vz = -b.vz * FLOOR_E;
-            b.vx *= 0.78;
-            b.vy *= 0.78;
-            if (b.vz < 46) b.vz = 0;
-          }
-        }
-      }
-      b.x += b.vx * h;
-      b.y += b.vy * h;
-      if (b.z === 0) {
-        const damp = Math.exp(-FRICTION * h);
-        b.vx *= damp;
-        b.vy *= damp;
-      }
-      const speed = Math.hypot(b.vx, b.vy);
-      if (speed > SPEED_CAP) {
-        const k = SPEED_CAP / speed;
-        b.vx *= k;
-        b.vy *= k;
-      }
-      // Rails: no pockets in russian billiards, balls stay on the table.
-      if (b.x < b.r) {
-        b.x = b.r;
-        if (b.vx < 0) b.vx = -b.vx * WALL_E;
-      } else if (b.x > g.w - b.r) {
-        b.x = g.w - b.r;
-        if (b.vx > 0) b.vx = -b.vx * WALL_E;
-      }
-      if (b.y < b.r) {
-        b.y = b.r;
-        if (b.vy < 0) b.vy = -b.vy * WALL_E;
-      } else if (b.y > g.h - b.r) {
-        b.y = g.h - b.r;
-        if (b.vy > 0) b.vy = -b.vy * WALL_E;
-      }
-      if (b.z === 0 && Math.hypot(b.vx, b.vy) < 16) {
-        b.rest += h;
-        if (b.rest > 0.3) {
-          b.asleep = true;
-          b.vx = 0;
-          b.vy = 0;
-          b.rest = 0;
-        }
-      } else {
-        b.rest = 0;
-      }
+    if (a.x < r || a.x > width - r) {
+      a.x = Math.max(r, Math.min(width - r, a.x));
+      impact = Math.max(impact, Math.abs(a.vx));
+      a.vx *= -0.79;
     }
-    for (let i = 0; i < balls.length; i++) {
-      for (let j = i + 1; j < balls.length; j++) {
-        const a = balls[i];
-        const b = balls[j];
-        // Balls at clearly different heights pass under/over each other.
-        if (Math.abs(a.z - b.z) > a.r) continue;
-        const dx0 = b.x - a.x;
-        const dy0 = b.y - a.y;
-        const d20 = dx0 * dx0 + dy0 * dy0;
-        if (a.asleep && b.asleep) {
-          // A resting pile must not keep balls overlapped — real bullets
-          // never share space, and a covered ball is an untappable one.
-          // Separate quietly: no impulses, no waking.
-          const min0 = a.r + b.r;
-          if (d20 >= min0 * min0 || d20 < 1e-9) continue;
-          const d0 = Math.sqrt(d20);
-          const push0 = (min0 - d0) / 2;
-          a.x -= (dx0 / d0) * push0;
-          a.y -= (dy0 / d0) * push0;
-          b.x += (dx0 / d0) * push0;
-          b.y += (dy0 / d0) * push0;
-          for (const p of [a, b]) {
-            p.x = Math.min(Math.max(p.x, p.r), g.w - p.r);
-            p.y = Math.min(Math.max(p.y, p.r), g.h - p.r);
-          }
-          continue;
-        }
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const min = a.r + b.r;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= min * min || d2 < 1e-9) continue;
-        const d = Math.sqrt(d2);
-        const nx = dx / d;
-        const ny = dy / d;
-        const overlap = (min - d) / 2;
-        a.x -= nx * overlap;
-        a.y -= ny * overlap;
-        b.x += nx * overlap;
-        b.y += ny * overlap;
-        const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (vn < 0) {
-          const imp = (-(1 + BALL_E) * vn) / 2;
-          a.vx -= imp * nx;
-          a.vy -= imp * ny;
-          b.vx += imp * nx;
-          b.vy += imp * ny;
-          a.asleep = false;
-          b.asleep = false;
-          a.rest = 0;
-          b.rest = 0;
-        }
-      }
+    if (a.y < r || a.y > h - r) {
+      a.y = Math.max(r, Math.min(h - r, a.y));
+      impact = Math.max(impact, Math.abs(a.vy));
+      a.vy *= -0.79;
     }
   }
+  for (let i = 0; i < balls.length; i++) {
+    const a = balls[i];
+    if (a.sunk) continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const b = balls[j];
+      if (b.sunk) continue;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      if (dx * dx + dy * dy >= 4 * r * r) continue;
+      const d = Math.hypot(dx, dy) || 0.001,
+        nx = dx / d,
+        ny = dy / d;
+      const overlap = (2 * r - d) * 0.5;
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
+      const approach = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      if (approach <= 0) continue;
+      if (j === 15) t.hit = true;
+      impact = Math.max(impact, approach);
+      const impulse = approach * 0.975;
+      a.vx -= impulse * nx;
+      a.vy -= impulse * ny;
+      b.vx += impulse * nx;
+      b.vy += impulse * ny;
+    }
+  }
+  return impact;
+}
+// Follow the same cushions and object radii as the shot, through one bank.
+export function guide(t: Table) {
+  const { balls, r, h, angle } = t;
+  let { x, y } = balls[15];
+  let dx = Math.sin(angle),
+    dy = -Math.cos(angle);
+  const points = [{ x: x + dx * r, y: y + dy * r }];
+  for (let i = 0; i < 2; i++) {
+    let distance = Math.min(
+      dx > 0 ? (width - r - x) / dx : dx < 0 ? (r - x) / dx : Infinity,
+      dy > 0 ? (h - r - y) / dy : (r - y) / dy,
+    );
+    let contact = false;
+    for (const b of balls.slice(0, 15)) {
+      const u = b.x - x,
+        v = b.y - y,
+        along = u * dx + v * dy,
+        disc = 4 * r * r - (u * dy - v * dx) ** 2;
+      if (disc < 0 || along <= 0) continue;
+      const hit = along - Math.sqrt(disc);
+      if (hit < distance) {
+        distance = hit;
+        contact = true;
+      }
+    }
+    x += dx * distance;
+    y += dy * distance;
+    points.push({ x, y });
+    if (contact || nearPocket(x, y, h, r)) break;
+    if (x <= r + 0.01 || x >= width - r - 0.01) dx *= -0.79;
+    else dy *= -0.79;
+    const len = Math.hypot(dx, dy);
+    dx /= len;
+    dy /= len;
+  }
+  return points;
 }

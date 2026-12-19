@@ -1,23 +1,14 @@
 import {
   type CSSProperties,
   type PointerEvent,
-  useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import styles from "./Billiard.module.css";
 import { clack } from "./billiardSound";
-import {
-  type Ball,
-  breakRack,
-  createBalls,
-  deflectCue,
-  type Geometry,
-  rack,
-  simulate,
-} from "./billiards";
+import { guide, rack, shoot, step, width } from "./billiards";
+import type { world } from "./billiardWorld";
 import { mediaUrl } from "./mediaUrl";
 import type { useNavigation } from "./navigation";
 
@@ -45,292 +36,301 @@ const entries = [
   video: `sleep/${id}.mp4`,
 }));
 
-type Phase = "idle" | "flight" | "settled";
+type Phase = "idle" | "flight" | "blackout" | "settled";
+const photos = entries.map((e) => mediaUrl(e.poster));
+function startClip(video: HTMLVideoElement | null) {
+  if (video) void video.play().catch(() => {});
+}
 
 export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { push, page, back } = nav;
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [revealed, setRevealed] = useState(false);
-  const [pull, setPull] = useState(0);
-  const [striking, setStriking] = useState(false);
-  const [shake, setShake] = useState(false);
-  const [geom, setGeom] = useState<Geometry | null>(null);
-  const [balls, setBalls] = useState<Ball[]>([]);
-  const felt = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const geomRef = useRef<Geometry | null>(null);
-  const ballsRef = useRef<Ball[]>([]);
-  const ballEls = useRef<(HTMLButtonElement | null)[]>([]);
-  const dropEls = useRef<(HTMLSpanElement | null)[]>([]);
-  const shadowEls = useRef<(HTMLSpanElement | null)[]>([]);
-  const audio = useRef<AudioContext | null>(null);
-  const raf = useRef(0);
-  const last = useRef(0);
-  const dragStart = useRef<{ id: number; y: number } | null>(null);
-  const flight = useRef({
-    t: 0,
-    power: 0,
-    impacted: false,
-    launched: false,
-    after: 0,
-  });
-
-  const phaseRef = useRef<Phase>("idle");
-  const drawn = useRef<{ x: number; y: number; z: number }[]>([]);
   const selected =
-    page === "note" ? "note" : entries.find((item) => item.id === page);
-
-  // Only refs inside — stable identities the effects can depend on.
-  const measure = useCallback(() => {
-    const box = felt.current?.getBoundingClientRect();
-    if (!box || box.width < 60 || box.height < 60) return null;
-    const next: Geometry = {
-      w: box.width,
-      h: box.height,
-      r: Math.max(
-        14,
-        Math.min(Math.min(box.width / 11.6, box.height / 17.8), 40),
-      ),
-      cx: box.width / 2,
-      apexY: box.height * 0.55,
-      cueY: box.height * 0.75,
-    };
-    geomRef.current = next;
-    return next;
-  }, []);
-
-  const draw = useCallback(() => {
-    ballsRef.current.forEach((b, i) => {
-      const el = ballEls.current[i];
-      if (!el) return;
-      const prev = drawn.current[i];
-      // A ball that has not moved needs no style writes at all — the
-      // settled table costs the main thread nothing.
-      if (prev && prev.x === b.x && prev.y === b.y && prev.z === b.z) return;
-      drawn.current[i] = { x: b.x, y: b.y, z: b.z };
-      el.style.setProperty(
-        "--position",
-        `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0)`,
-      );
-      el.style.zIndex = String(20 + Math.round(b.z / 8));
-      const drop = dropEls.current[i];
-      if (drop)
-        drop.style.setProperty(
-          "--lift",
-          `translateY(${(-b.z * 0.55).toFixed(1)}px) scale(${(1 + b.z / 1500).toFixed(3)})`,
-        );
-      const shadow = shadowEls.current[i];
-      if (shadow) {
-        shadow.style.transform = `scale(${(1 + b.z / 1300).toFixed(3)})`;
-        shadow.style.opacity = String(Math.max(0.16, 0.75 - b.z / 900));
-      }
-    });
-  }, []);
-
-  useLayoutEffect(() => {
-    const next = measure();
-    if (!next) return;
-    ballsRef.current = createBalls(entries.map((entry) => entry.id));
-    rack(ballsRef.current, next);
-    drawn.current = [];
-    setGeom(next);
-    setBalls(ballsRef.current);
-    const onResize = () => {
-      const updated = measure();
-      if (!updated) return;
-      setGeom(updated);
-      drawn.current = [];
-      if (phaseRef.current === "idle") rack(ballsRef.current, updated);
-      else
-        for (const b of ballsRef.current) {
-          b.x = Math.min(Math.max(b.x, b.r), updated.w - b.r);
-          b.y = Math.min(Math.max(b.y, b.r), updated.h - b.r);
-        }
-      draw();
-    };
-    const observer = new ResizeObserver(onResize);
-    if (felt.current) observer.observe(felt.current);
-    return () => observer.disconnect();
-  }, [measure, draw]);
-
-  // Park the balls where the rack left them as soon as their elements mount.
-  useLayoutEffect(() => {
-    if (balls.length) draw();
-  }, [balls, draw]);
-
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(raf.current);
-      void audio.current?.close();
-    },
-    [],
-  );
-
+    page === "note" ? "note" : entries.find((e) => e.id === page);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const felt = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const preview = useRef<SVGPolylineElement>(null);
+  const stick = useRef<HTMLSpanElement>(null);
+  const faces = useRef<(HTMLButtonElement | null)[]>([]);
+  const table = useRef(rack(560));
+  const [height, setHeight] = useState(560);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [impacted, setImpacted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [pull, setPull] = useState(0);
+  const [drinks, setDrinks] = useState(0);
+  const [smoke, setSmoke] = useState(false);
+  const [line, setLine] = useState("");
+  const [fallen, setFallen] = useState(false);
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    at: number;
+    angle: number;
+  } | null>(null);
+  const sound = useRef<AudioContext | null>(null);
+  const redraw = useRef<() => void>(() => {});
+  const launch = useRef<() => void>(() => {});
+  const reset = useRef<() => void>(() => {});
+  const mode = useRef<Phase>("idle");
+  const beer = useRef(0);
   useLayoutEffect(() => {
     if (selected) dialog.current?.showModal();
     else dialog.current?.close();
   }, [selected]);
-
-  function step(g: Geometry, dt: number) {
-    const f = flight.current;
-    f.t += dt;
-    const cue = ballsRef.current[ballsRef.current.length - 1];
-    if (!f.impacted) {
-      if (!f.launched) {
-        // The stick tip must land first (the lunge animation peaks around
-        // this moment); only then does the ball fly. Its speed is derived
-        // from the distance to the rack so the run always takes a readable
-        // ~0.2–0.4 s instead of teleporting in two frames.
-        if (f.t >= 0.13) {
-          f.launched = true;
-          const dist = Math.hypot(cue.x - g.cx, cue.y - g.apexY);
-          // Slow enough that the run across the felt is always readable:
-          // roughly half a second of visible travel before the smash.
-          const speed = Math.min(
-            1200,
-            Math.max(200, dist / (0.55 - f.power * 0.25)),
-          );
-          cue.vx = 0;
-          cue.vy = -speed;
-          clack(audio.current, f.power, false);
-          cue.asleep = false;
-          cue.rest = 0;
-        }
-      } else {
-        const near = Math.hypot(cue.x - g.cx, cue.y - g.apexY) <= g.r * 2.15;
-        const arriving =
-          Math.hypot(
-            cue.x + cue.vx * dt - g.cx,
-            cue.y + cue.vy * dt - g.apexY,
-          ) <=
-          g.r * 2.15;
-        if (near || arriving || cue.asleep || f.t > 6) {
-          f.impacted = true;
-          const contact = near || arriving;
-          const ix = contact ? cue.vx : 0;
-          const iy = contact ? cue.vy : -1;
-          const il = Math.hypot(ix, iy) || 1;
-          breakRack(
-            ballsRef.current,
-            contact ? { x: cue.x, y: cue.y } : { x: g.cx, y: g.apexY },
-            f.power,
-          );
-          deflectCue(cue, ix / il, iy / il);
-
-          clack(audio.current, f.power, true);
-          setRevealed(true);
-          setShake(true);
-          window.setTimeout(() => setShake(false), 340);
-        }
+  useLayoutEffect(() => {
+    const node = felt.current;
+    if (!node || phase === "flight" || phase === "blackout") return;
+    function measure() {
+      if (
+        !node?.clientWidth ||
+        !node.clientHeight ||
+        mode.current === "flight" ||
+        mode.current === "blackout"
+      )
+        return;
+      setHeight(Math.round((width * node.clientHeight) / node.clientWidth));
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    measure();
+    return () => observer.disconnect();
+  }, [phase]);
+  useLayoutEffect(
+    () => () => {
+      void sound.current?.close();
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    const screen = canvas.current;
+    if (!screen) return;
+    const h = height;
+    setReady(false);
+    drag.current = null;
+    setPull(0);
+    let t = rack(h);
+    table.current = t;
+    let view: ReturnType<typeof world> = null;
+    let stopped = false,
+      frame = 0,
+      last = 0,
+      shot = 0,
+      dark = 0,
+      noise = 0,
+      launched = false;
+    function change(p: Phase) {
+      mode.current = p;
+      setPhase(p);
+    }
+    function paint(now: number) {
+      const current = mode.current;
+      const idle = current === "idle",
+        grid = current === "settled";
+      const aim = drag.current;
+      if (aim && idle) {
+        const wobble =
+          beer.current * 0.048 +
+          Math.min(0.055, Math.max(0, now - aim.at - 3000) * 0.000015);
+        t.angle = aim.angle + wobble * Math.sin(now * 0.006);
       }
-    }
-    simulate(ballsRef.current, g, dt);
-    if (f.impacted) {
-      f.after += dt;
-      if (f.after >= 1.85) {
-        phaseRef.current = "settled";
-        setPhase("settled");
+      if (preview.current && idle)
+        preview.current.setAttribute(
+          "points",
+          guide(t)
+            .map((p) => p.x + "," + p.y)
+            .join(" "),
+        );
+      if (stick.current)
+        stick.current.style.transform =
+          "rotate(" +
+          t.angle +
+          "rad) translateY(" +
+          (t.r + 4 + t.power * 44) +
+          "px)";
+      if (!view && !grid) {
+        t.balls.forEach((b, i) => {
+          const el = faces.current[i];
+          if (!el) return;
+          el.style.setProperty("--x", (b.x / width) * 100 + "%");
+          el.style.setProperty("--y", (b.y / h) * 100 + "%");
+          el.style.setProperty("--roll", b.spin + "rad");
+          el.style.setProperty("--visible", b.sunk ? "0" : "1");
+        });
       }
+      const elapsed = (now - shot) / 1000;
+      const swing =
+        shot && t.power > 0.9
+          ? Math.sin(elapsed * 8) * 170 * Math.exp(-elapsed * 0.95)
+          : 0;
+      view?.draw(
+        t,
+        idle || (current === "flight" && elapsed < 0.15),
+        grid,
+        idle ? t.power : Math.max(0, 1 - elapsed / 0.105) * t.power,
+        swing,
+        grid ? Math.min(1, (now - dark - 580) / 620) : 0,
+      );
     }
-  }
-
-  function frame(now: number) {
-    const g = geomRef.current;
-    if (!g || phaseRef.current !== "flight") return;
-    // Catch up on slow frames without taking a large physics step. Limit
-    // catch-up after a background tab resumes to one shot.
-    const elapsed = Math.max(0, Math.min(10, (now - last.current) / 1000));
-    last.current = now;
-    for (
-      let left = elapsed;
-      left > 1e-8 && phaseRef.current === "flight";
-      left -= 1 / 60
-    ) {
-      step(g, Math.min(1 / 60, left));
+    function queue() {
+      if (!frame && !stopped) frame = requestAnimationFrame(tick);
     }
-    draw();
-    if (phaseRef.current === "flight")
-      raf.current = requestAnimationFrame(frame);
-  }
-
-  function strike(power: number) {
-    if (phaseRef.current !== "idle" || !geomRef.current) return;
-    try {
-      audio.current ??= new AudioContext();
-      void audio.current.resume().catch(() => {});
-    } catch {
-      /* Audio may be unavailable in an embedded browser. */
+    function tick(now: number) {
+      frame = 0;
+      const time = mode.current;
+      if (time === "flight") {
+        if (!launched && now - shot >= 105) {
+          launched = true;
+          shoot(t);
+          clack(sound.current, t.power, false);
+          last = now;
+        }
+        if (launched) {
+          const hit = t.hit;
+          const sunk = t.balls.filter((b) => b.sunk).length;
+          let impact = 0;
+          for (let dt = Math.min(2, (now - last) / 1000); dt > 0; dt -= 1 / 180)
+            impact = Math.max(impact, step(t, Math.min(dt, 1 / 180)));
+          last = now;
+          if (impact > 40 && now - noise > 65) {
+            clack(sound.current, Math.min(1, impact / 1300), !hit && t.hit);
+            noise = now;
+          }
+          if (!hit && t.hit) {
+            setImpacted(true);
+            setLine(
+              t.power < 0.33 ? "Ты его даже не разбудил" : "Даня, подъём!",
+            );
+          }
+          if (t.balls.filter((b) => b.sunk).length > sunk)
+            setLine(t.balls[15].sunk ? "Сам лёг" : "Одного потеряли");
+          if (t.balls.every((b) => !b.vx && !b.vy)) {
+            if (t.hit) {
+              dark = now;
+              change("blackout");
+            } else {
+              setLine(
+                t.balls[15].sunk
+                  ? "Сам лёг. Ещё раз?"
+                  : "Мимо. Попробуй ещё раз",
+              );
+              t = rack(h);
+              table.current = t;
+              change("idle");
+            }
+          }
+        }
+      } else if (time === "blackout" && now - dark >= 580) change("settled");
+      paint(now);
+      if (
+        mode.current === "flight" ||
+        mode.current === "blackout" ||
+        (time === "flight" && mode.current === "idle") ||
+        (mode.current === "idle" && drag.current) ||
+        (mode.current === "settled" && now - dark < 1250)
+      )
+        queue();
     }
-    setStriking(true);
-    window.setTimeout(() => setStriking(false), 320);
-    flight.current = {
-      t: 0,
-      power,
-      impacted: false,
-      launched: false,
-      after: 0,
+    redraw.current = queue;
+    launch.current = () => {
+      if (mode.current !== "idle") return;
+      try {
+        sound.current ??= new AudioContext();
+        void sound.current.resume().catch(() => {});
+      } catch {}
+      shot = performance.now();
+      launched = false;
+      if (t.power > 0.9) setFallen(true);
+      setLine("");
+      change("flight");
+      queue();
     };
-    phaseRef.current = "flight";
-    setPhase("flight");
-    last.current = performance.now();
-    raf.current = requestAnimationFrame(frame);
-  }
-
-  function cueDown(event: PointerEvent<HTMLButtonElement>) {
-    if (phaseRef.current !== "idle" || !event.isPrimary || event.button !== 0)
-      return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragStart.current = { id: event.pointerId, y: event.clientY };
-  }
-  function strength(y: number) {
-    const distance = Math.max(0, y - (dragStart.current?.y ?? y));
-    return Math.min(
+    reset.current = () => {
+      t = rack(h);
+      table.current = t;
+      shot = 0;
+      setFallen(false);
+      setImpacted(false);
+      setLine("");
+      change("idle");
+      queue();
+    };
+    void import("./billiardWorld")
+      .then(({ world }) => {
+        if (stopped) return;
+        view = world(screen, t, photos, queue);
+        if (view) {
+          paint(performance.now());
+          setReady(true);
+        }
+      })
+      .catch(() => {
+        if (!stopped) {
+          view?.dispose();
+          view = null;
+          setReady(false);
+          queue();
+        }
+      });
+    queue();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      view?.dispose();
+    };
+  }, [height]);
+  function move(e: PointerEvent<HTMLButtonElement>) {
+    const a = drag.current;
+    if (!a || a.id !== e.pointerId) return;
+    const t = table.current;
+    a.angle = Math.max(-1.28, Math.min(1.28, (a.x - e.clientX) / 92));
+    t.angle =
+      a.angle + beer.current * 0.048 * Math.sin(performance.now() * 0.006);
+    t.power = Math.min(
       1,
-      distance / Math.min(76, (geomRef.current?.h ?? 500) * 0.14),
+      Math.max(
+        0,
+        (e.clientY - a.y) /
+          Math.min(76, (felt.current?.clientHeight ?? 500) * 0.15),
+      ),
     );
+    setPull(t.power);
   }
-  function cueMove(event: PointerEvent<HTMLButtonElement>) {
-    if (dragStart.current?.id === event.pointerId)
-      setPull(strength(event.clientY));
-  }
-  function cueUp(event: PointerEvent<HTMLButtonElement>) {
-    if (dragStart.current?.id !== event.pointerId) return;
-    const power = strength(event.clientY);
-    cueCancel();
-    if (power >= 0.25) strike(power);
-  }
-  function cueCancel() {
-    dragStart.current = null;
+  function cancel() {
+    if (!drag.current) return;
+    drag.current = null;
+    table.current.power = 0;
+    table.current.angle = 0;
+    redraw.current();
     setPull(0);
   }
-
-  function rerack() {
-    cancelAnimationFrame(raf.current);
-
-    const g = geomRef.current;
-    if (g) rack(ballsRef.current, g);
-    phaseRef.current = "idle";
-    setPhase("idle");
-    setRevealed(false);
-    cueCancel();
-    drawn.current = [];
-    draw();
+  function release(e: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.id !== e.pointerId) return;
+    if (table.current.power < 0.2) {
+      cancel();
+      return;
+    }
+    drag.current = null;
+    setPull(0);
+    launch.current();
   }
-
-  function startClip(video: HTMLVideoElement | null) {
-    if (video) void video.play().catch(() => {});
-  }
-
   return (
     <section
       className={styles.page}
       aria-label="Бильярдный стол"
       data-phase={phase}
-      data-revealed={revealed}
       data-pulling={pull > 0}
+      data-revealed={impacted}
+      data-ready={ready}
     >
       <header>
-        <button type="button" onClick={back} aria-label="Назад">
+        <button
+          type="button"
+          className={styles.back}
+          onClick={back}
+          aria-label="Назад"
+        >
           ‹
         </button>
         <h1>Спи спокойно</h1>
@@ -340,143 +340,160 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           onClick={() => push("note")}
           aria-label="Прочитать записку"
         >
-          <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
-            <path fill="#ffe2aa" d="M5 3H31V24L22 33H5Z" />
-            <path fill="#c59859" d="M22 33V24H31Z" />
-            <path
-              d="M10 10H26M10 15H24M10 20H19"
-              stroke="#71503b"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-            />
-          </svg>
+          <i>Дане</i>
         </button>
       </header>
-      <div className={styles.stage}>
-        <div className={styles.frame} data-shake={shake}>
-          <div className={styles.felt} ref={felt}>
-            <div className={styles.pockets} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            {geom && (
-              <div className={styles.balls} data-phase={phase}>
-                {balls.map((ball, i) => (
-                  <button
-                    type="button"
-                    key={ball.id}
-                    ref={(el) => {
-                      ballEls.current[i] = el;
-                    }}
-                    className={styles.ball}
-                    data-cue={ball.cue}
-                    disabled={phase !== "settled"}
-                    style={
-                      {
-                        "--ring": ball.cue ? "#9c2f40" : "#f4eedd",
-                        "--col": i % 4,
-                        "--row": Math.floor(i / 4),
-                        "--diameter":
-                          Math.min(
-                            (geom.w - 20) / 4 - 10,
-                            (geom.h - 28) / 4 - 26,
-                            88,
-                          ) + "px",
-                        "--size": geom.r * 2 + "px",
-                      } as CSSProperties
-                    }
-                    aria-label={`Кружок ${ball.num} от ${entries[i].date}`}
-                    onClick={() => push(ball.id)}
-                  >
-                    <span
-                      className={styles.shadow}
-                      ref={(el) => {
-                        shadowEls.current[i] = el;
-                      }}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={styles.drop}
-                      ref={(el) => {
-                        dropEls.current[i] = el;
-                      }}
-                      aria-hidden="true"
-                    >
-                      <img
-                        data-dim={[1, 5, 8, 14].includes(ball.id)}
-                        src={mediaUrl(entries[i].poster)}
-                        alt=""
-                        draggable={false}
-                      />
-                      <span className={styles.gloss} />
-                    </span>
-                    <span className={styles.date}>{entries[i].date}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {geom && (phase === "idle" || phase === "flight") && (
+      <div className={styles.frame}>
+        <div
+          className={styles.felt}
+          ref={felt}
+          style={
+            { "--size": (table.current.r * 200) / width + "%" } as CSSProperties
+          }
+        >
+          <canvas ref={canvas} />
+          <div className={styles.pockets} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          {entries.map((item, i) => (
+            <button
+              type="button"
+              key={item.id}
+              ref={(el) => {
+                faces.current[i] = el;
+              }}
+              className={styles.ball}
+              data-cue={i === 15}
+              disabled={phase !== "settled"}
+              style={
+                { "--col": i % 4, "--row": Math.floor(i / 4) } as CSSProperties
+              }
+              aria-label={`Кружок ${i + 1} от ${item.date}`}
+              onClick={() => push(item.id)}
+            >
+              <img
+                src={photos[i]}
+                data-dim={[1, 5, 8, 14].includes(item.id)}
+                alt=""
+                draggable={false}
+              />
+              <span>{item.date}</span>
+            </button>
+          ))}
+          {phase === "idle" && (
+            <>
+              <svg
+                className={styles.guide}
+                viewBox={`0 0 340 ${height}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <polyline
+                  ref={preview}
+                  fill="none"
+                  stroke="#fff3cd"
+                  strokeWidth="2"
+                  strokeDasharray="4 6"
+                />
+              </svg>
               <button
                 type="button"
-                className={`${styles.cue} ${striking ? styles.striking : ""}`}
-                aria-label="Ударить по кию — потяни вниз и отпусти"
-                style={
-                  {
-                    left: geom.cx,
-                    top: geom.cueY - geom.r * 1.35,
-                    width: Math.max(108, geom.r * 4.4),
-                    height: geom.h - geom.cueY + geom.r * 1.35,
-                    "--tip": geom.r * 2.35 + 6 + "px",
-                    "--pull": pull * geom.h * 0.095 + "px",
-                  } as CSSProperties
-                }
-                onPointerDown={cueDown}
-                onPointerMove={cueMove}
-                onPointerUp={cueUp}
-                onPointerCancel={cueCancel}
-                onLostPointerCapture={cueCancel}
-                onKeyDown={(event) => {
-                  if (
-                    !event.repeat &&
-                    (event.key === " " || event.key === "Enter")
-                  ) {
-                    event.preventDefault();
-                    strike(0.85);
+                className={styles.cue}
+                aria-label="Ударить по кию — тяни вниз и в стороны"
+                onPointerDown={(e) => {
+                  if (!e.isPrimary || e.button !== 0) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  redraw.current();
+                  drag.current = {
+                    id: e.pointerId,
+                    x: e.clientX,
+                    y: e.clientY,
+                    angle: 0,
+                    at: performance.now(),
+                  };
+                }}
+                onPointerMove={move}
+                onPointerUp={release}
+                onPointerCancel={cancel}
+                onLostPointerCapture={cancel}
+                onKeyDown={(e) => {
+                  if (!e.repeat && (e.key === " " || e.key === "Enter")) {
+                    e.preventDefault();
+                    table.current.power = 0.8;
+                    launch.current();
                   }
                 }}
               >
-                <span className={styles.stickWrap} aria-hidden="true">
-                  <span className={styles.lunge}>
-                    <span className={styles.stick} />
-                  </span>
-                </span>
+                <span ref={stick} />
               </button>
-            )}
-          </div>
+              {pull > 0 && (
+                <div className={styles.meter}>
+                  <i style={{ transform: `scaleY(${pull})` }} />
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
-      <div className={styles.bar}>
-        {phase === "idle" && (
-          <>
-            <div className={styles.meter} aria-hidden="true">
-              <i style={{ transform: `scaleX(${pull})` }} />
-            </div>
-            <p className={styles.hint}>
-              {pull >= 0.25 ? "Отпускай!" : "Потяни кий вниз и отпусти"}
-            </p>
-          </>
-        )}
-        {phase === "flight" && <p className={styles.hint}>Даня, подъём!</p>}
-        {phase === "settled" && (
-          <button type="button" className={styles.again} onClick={rerack}>
+      <footer>
+        <button
+          type="button"
+          className={styles.beer}
+          aria-label="Отпить пива"
+          data-fallen={fallen}
+          disabled={phase !== "idle"}
+          onClick={() => {
+            beer.current = (drinks + 1) % 4;
+            setDrinks(beer.current);
+            setFallen(false);
+            setLine(
+              [
+                "Водичка. Руки снова слушаются",
+                "За здоровье Дани!",
+                "Стол слегка плывёт",
+                "Кто двигает стол?",
+              ][beer.current],
+            );
+          }}
+        >
+          <i>24</i>
+        </button>
+        {phase === "settled" ? (
+          <button
+            type="button"
+            className={styles.again}
+            onClick={() => reset.current()}
+          >
             Ещё раз
           </button>
+        ) : (
+          <p>
+            {pull > 0
+              ? pull < 0.2
+                ? "Потяни сильнее"
+                : "Отпусти для удара"
+              : line || (phase === "idle" ? "Тяни вниз, целься в стороны" : "")}
+          </p>
         )}
-      </div>
+        <button
+          type="button"
+          aria-label="Пачка сигарет"
+          className={styles.pack}
+          aria-pressed={smoke}
+          onClick={() => {
+            setSmoke(!smoke);
+            setLine(smoke ? "Перекур окончен" : "Даня вышел на перекур");
+          }}
+        >
+          <i>ПЕРЕКУР</i>
+        </button>
+      </footer>
+      <div className={styles.shade} />
       <dialog
         ref={dialog}
         onCancel={(event) => {
