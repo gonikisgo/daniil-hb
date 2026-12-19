@@ -155,7 +155,7 @@ const PLATE_SPEC = [
   { color: 0xf5c518, t: 0.06, r: 0.17 },
   { color: 0x2f9e44, t: 0.08, r: 0.15 },
 ];
-const STACKS: number[][] = [[], [3], [3, 3], [1, 3], [0, 2]];
+const STACKS: number[][] = [[], [3], [1], [1, 3], [0, 2]];
 
 export function barbell() {
   const group = new T.Group();

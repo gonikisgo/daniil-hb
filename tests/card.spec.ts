@@ -82,6 +82,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   const fifth = table.getByRole("button", { name: "Кружок 5 от 17.01.2025" });
   const racked = await fifth.boundingBox();
   await table.getByRole("button", { name: /Ударить по кию/ }).tap();
+  await expect(table).toHaveAttribute("data-revealed", "true");
   await expect(table).toHaveAttribute("data-phase", "settled", {
     timeout: 20_000,
   });
@@ -96,7 +97,9 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await fifth.dispatchEvent("click");
   await expect(page.getByRole("dialog").locator("video")).toBeVisible();
   await expect(page.locator("video[controls]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Закрыть кружок" }).tap();
+  await page
+    .getByRole("button", { name: "Закрыть кружок" })
+    .tap({ position: { x: 22, y: 140 } });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await table.getByRole("button", { name: "Ещё раз" }).tap();
   await expect(table).toHaveAttribute("data-phase", "idle");

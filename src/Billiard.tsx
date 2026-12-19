@@ -87,7 +87,6 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const polish = useRef(0);
   const phaseRef = useRef<Phase>("idle");
   const drawn = useRef<{ x: number; y: number; z: number }[]>([]);
-  const videoWaves = useRef<number[]>([]);
   const selected =
     page === "note" ? "note" : entries.find((item) => item.id === page);
 
@@ -129,11 +128,6 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     });
   }, []);
 
-  const stopVideoWaves = useCallback(() => {
-    for (const id of videoWaves.current) window.clearTimeout(id);
-    videoWaves.current = [];
-  }, []);
-
   useLayoutEffect(() => {
     const next = measure();
     if (!next) return;
@@ -163,58 +157,39 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     if (balls.length) draw();
   }, [balls, draw]);
 
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(raf.current);
-      stopVideoWaves();
-    },
-    [stopVideoWaves],
-  );
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   useLayoutEffect(() => {
     if (selected) dialog.current?.showModal();
     else dialog.current?.close();
   }, [selected]);
 
-  // One voice at a time: the table hushes while a кружок plays in the dialog.
-  useLayoutEffect(() => {
-    if (selected) {
-      for (const video of videoEls.current) video?.pause();
-    } else if (phaseRef.current !== "idle") {
-      for (const video of videoEls.current) void video?.play().catch(() => {});
-    }
-  }, [selected]);
-
-  function startVideos() {
-    // Sixteen decoders, network fetches and audio streams launching on the
-    // very same frame is what froze the break; start them in small waves.
-    const videos = videoEls.current.filter(
-      (video): video is HTMLVideoElement => video !== null,
+  // Show the posters on impact. Start decoders in batches after the physics
+  // finishes and pause the whole table while the dialog is open.
+  useEffect(() => {
+    if (phase !== "settled" || selected) return;
+    const videos = videoEls.current.filter((v): v is HTMLVideoElement => !!v);
+    let stopped = false;
+    const timers = videos.map((video, i) =>
+      window.setTimeout(
+        () => {
+          void video.play().catch(() => {
+            if (stopped) return;
+            video.muted = true;
+            void video.play().catch(() => {});
+          });
+        },
+        Math.floor(i / 4) * 90,
+      ),
     );
-    stopVideoWaves();
-    let wave = 0;
-    const launch = () => {
-      const batch = videos.slice(wave * 4, wave * 4 + 4);
-      wave += 1;
-      for (const video of batch) {
-        video.play().catch(() => {
-          // A browser may refuse unsimulated autoplay for the whole swarm;
-          // keep the break visible and retry silently.
-          video.muted = true;
-          void video.play().catch(() => {});
-        });
-      }
-      if (wave * 4 < videos.length)
-        videoWaves.current.push(window.setTimeout(launch, 90));
+    return () => {
+      stopped = true;
+      timers.forEach(clearTimeout);
+      for (const video of videos) video.pause();
     };
-    launch();
-  }
+  }, [phase, selected]);
 
-  function frame(now: number) {
-    const g = geomRef.current;
-    if (!g) return;
-    const dt = Math.min((now - last.current) / 1000, 0.034);
-    last.current = now;
+  function step(g: Geometry, dt: number) {
     const f = flight.current;
     f.t += dt;
     const cue = ballsRef.current[ballsRef.current.length - 1];
@@ -260,7 +235,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             f.power,
           );
           deflectCue(cue, ix / il, iy / il);
-          startVideos();
+
           // The smash is what turns solid billiard balls into Данил-кружки.
           setRevealed(true);
           setShake(true);
@@ -276,19 +251,32 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           b.vx = 0;
           b.vy = 0;
         }
-    draw();
-    if (ballsRef.current.every((b) => b.asleep)) {
-      // Keep simulating a few extra frames so the quiet separation pass can
-      // un-overlap the resting pile before we declare it settled.
-      if (++polish.current > 24) {
+    if (f.impacted && ballsRef.current.every((b) => b.asleep)) {
+      polish.current += dt;
+      if (polish.current >= 0.18) {
         phaseRef.current = "settled";
         setPhase("settled");
-        return;
       }
-    } else {
-      polish.current = 0;
+    } else polish.current = 0;
+  }
+
+  function frame(now: number) {
+    const g = geomRef.current;
+    if (!g || phaseRef.current !== "flight") return;
+    // Catch up on slow frames without taking a large physics step. Limit
+    // catch-up after a background tab resumes to one shot.
+    const elapsed = Math.max(0, Math.min(10, (now - last.current) / 1000));
+    last.current = now;
+    for (
+      let left = elapsed;
+      left > 1e-8 && phaseRef.current === "flight";
+      left -= 1 / 60
+    ) {
+      step(g, Math.min(1 / 60, left));
     }
-    raf.current = requestAnimationFrame(frame);
+    draw();
+    if (phaseRef.current === "flight")
+      raf.current = requestAnimationFrame(frame);
   }
 
   function strike(dx: number, dy: number, power: number) {
@@ -364,7 +352,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
 
   function rerack() {
     cancelAnimationFrame(raf.current);
-    stopVideoWaves();
+
     const g = geomRef.current;
     if (g) rack(ballsRef.current, g);
     for (const video of videoEls.current) {
@@ -467,7 +455,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
                         poster={mediaUrl(entries[i].poster)}
                         loop
                         playsInline
-                        preload="metadata"
+                        preload="none"
                       >
                         <track kind="captions" />
                       </video>

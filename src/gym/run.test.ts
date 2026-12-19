@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { barbell } from "./model";
 import { advance, createRun, drink, goalIndex, tap, weights } from "./run";
 
 function press(r: ReturnType<typeof createRun>, times = 12) {
@@ -71,4 +72,17 @@ it("locking out 100 kg wins and stops the run", () => {
   advance(r, 2, (kind) => kinds.push(kind));
   expect(r.time).toBe(time);
   expect(r.weight).toBe(goalIndex);
+});
+it("renders every weight on the bar, including 60 kg and a rollback", () => {
+  const bar = barbell();
+  for (const step of [0, 1, 2, 3, 2, 3, 4, 0]) {
+    bar.setWeight(step);
+    const plates = bar.group.children.filter(
+      (child) => child.visible && Math.abs(child.position.x) > 0.55,
+    );
+    expect(plates).toHaveLength(step === 0 ? 0 : step < 3 ? 2 : 4);
+    expect(plates.filter((p) => p.position.x > 0)).toHaveLength(
+      plates.length / 2,
+    );
+  }
 });

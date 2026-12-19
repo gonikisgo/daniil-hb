@@ -45,6 +45,19 @@ describe("rack", () => {
 });
 
 describe("break", () => {
+  it("rolls the cue to the rack before it can fall asleep at different frame rates", () => {
+    for (const fps of [30, 60, 120]) {
+      const balls = createBalls(ids);
+      rack(balls, g);
+      const cue = balls[balls.length - 1];
+      cue.asleep = false;
+      cue.vy = -(g.cueY - g.apexY) / 0.35;
+      for (let i = 0; i < fps && cue.y - g.apexY > 2.15 * g.r; i++)
+        simulate(balls, g, 1 / fps);
+      expect(cue.y - g.apexY).toBeLessThanOrEqual(2.15 * g.r);
+      expect(cue.asleep).toBe(false);
+    }
+  });
   it("pops every racked ball up and scatters them away from the impact", () => {
     const balls = createBalls(ids);
     rack(balls, g);

@@ -130,6 +130,12 @@ type Ad = {
 };
 type State = { run: number; ads: Ad[]; seen: Section[] };
 const themes = {
+  gym: {
+    text: AD_TEXTS[22],
+    title: "Петька_из_качалки.exe",
+    photo: "images/spam/gym.jpg",
+    link: "gym",
+  },
   sleep: {
     text: AD_TEXTS[10],
     title: "Аноним_3часа.exe",

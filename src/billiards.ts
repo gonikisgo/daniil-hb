@@ -146,15 +146,18 @@ export function simulate(balls: Ball[], g: Geometry, dt: number): void {
   for (let s = 0; s < SUBSTEPS; s++) {
     for (const b of balls) {
       if (b.asleep) continue;
-      b.vz -= GRAVITY * h;
-      b.z += b.vz * h;
-      if (b.z <= 0) {
-        b.z = 0;
-        if (b.vz < 0) {
-          b.vz = -b.vz * FLOOR_E;
-          b.vx *= 0.78;
-          b.vy *= 0.78;
-          if (b.vz < 46) b.vz = 0;
+      // Only a landing loses energy to a bounce. Rolling friction is time-based.
+      if (b.z > 0 || b.vz !== 0) {
+        b.vz -= GRAVITY * h;
+        b.z += b.vz * h;
+        if (b.z <= 0) {
+          b.z = 0;
+          if (b.vz < 0) {
+            b.vz = -b.vz * FLOOR_E;
+            b.vx *= 0.78;
+            b.vy *= 0.78;
+            if (b.vz < 46) b.vz = 0;
+          }
         }
       }
       b.x += b.vx * h;
