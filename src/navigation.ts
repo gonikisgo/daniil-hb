@@ -25,6 +25,7 @@ type Progress = {
   gym80Best: number;
   round: number;
   visited: Section[];
+  completed: Section[];
 };
 const key = "daniil-hb.progress.v1";
 function empty(): Progress {
@@ -37,6 +38,7 @@ function empty(): Progress {
     gym80Best: 0,
     last: "home",
     visited: [],
+    completed: [],
   };
 }
 function read(): Progress {
@@ -55,6 +57,10 @@ function read(): Progress {
           Number.isSafeInteger(saved.round) && saved.round > 0
             ? saved.round
             : 0,
+        // Older versions only recorded opens. They cannot prove a game was finished.
+        completed: Array.isArray(saved.completed)
+          ? sections.filter((id) => saved.completed.includes(id))
+          : [],
         visited: sections.filter((id) => saved.visited.includes(id)),
       };
     }
@@ -70,6 +76,11 @@ function save() {
   } catch {
     /* Keep the in-memory copy. */
   }
+}
+export function markCompleted(section: Section) {
+  if (progress.completed.includes(section)) return;
+  progress.completed.push(section);
+  save();
 }
 export function saveBest(score: number) {
   progress.best = Math.max(score, progress.best);
@@ -146,7 +157,16 @@ export function useNavigation() {
     function syncReset(event: StorageEvent) {
       if (event.key !== key || !event.newValue) return;
       const updated = read();
-      if (updated.run === progress.run) return;
+      if (updated.run === progress.run) {
+        const missing = updated.completed.filter(
+          (id) => !progress.completed.includes(id),
+        );
+        if (missing.length) {
+          progress.completed.push(...missing);
+          setEntry((current) => ({ ...current }));
+        }
+        return;
+      }
       Object.assign(progress, updated);
       sync();
     }

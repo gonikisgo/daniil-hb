@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { mediaUrl } from "./mediaUrl";
-import { saveRound, type useNavigation } from "./navigation";
+import { markCompleted, saveRound, type useNavigation } from "./navigation";
 import s from "./Slot.module.css";
 import { celebrate, playMachine } from "./slotEffects";
 import { faces, initial, outcome } from "./slotGame";
@@ -114,7 +114,10 @@ export function Slot({ nav }: { nav: ReturnType<typeof useNavigation> }) {
       clip.currentTime = 0;
       void clip.play().catch(() => {});
     }
-    later(() => setPhase("jackpot"), 3950);
+    later(() => {
+      markCompleted("slot");
+      setPhase("jackpot");
+    }, 3950);
     later(() => setPhase("black"), 6690);
     later(() => {
       saveRound(round + 1);

@@ -1,6 +1,57 @@
 import { expect, type Page, test } from "@playwright/test";
 
 test.describe.configure({ timeout: 60000 });
+async function completed(page: Page) {
+  return page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem("daniil-hb.progress.v1") ?? "{}")
+        .completed,
+  );
+}
+
+test("old visits and leaving unfinished games do not count", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.evaluate(() => {
+    const visited = ["sleep", "slot", "slope", "gym"];
+    localStorage.setItem(
+      "daniil-hb.progress.v1",
+      JSON.stringify({
+        run: 234,
+        started: true,
+        last: "home",
+        visited,
+        round: 2,
+        best: 9,
+        gym80Best: 25,
+      }),
+    );
+    localStorage.setItem(
+      "daniil-hb.spam.v2",
+      JSON.stringify({ run: 234, ads: [], seen: visited }),
+    );
+    history.replaceState({ run: 234, page: "home", depth: 0 }, "");
+  });
+  await page.reload();
+  const progress = page.getByLabel("Прогресс и настройки");
+  await expect(progress).toContainText("0/4");
+  for (const name of [
+    "Спи спокойно",
+    "Сорвать куш",
+    "Держи моё пиво",
+    "Жим 100 кг",
+  ]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.tap();
+    await page.getByRole("button", { name: "Назад", exact: true }).waitFor();
+    await page.goBack();
+    await expect(button).toHaveAttribute("data-visited", "false");
+    await expect(progress).toContainText("0/4");
+  }
+  expect(await completed(page)).toEqual([]);
+});
+
 async function pullCue(page: Page) {
   const cue = page.getByRole("button", { name: /Ударить по кию/ });
   await expect(cue).toHaveCSS("touch-action", "none");
@@ -95,6 +146,7 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await expect(table.locator("img")).toHaveCount(16);
   await pullCue(page);
   await expect(table).toHaveAttribute("data-revealed", "true");
+  expect(await completed(page)).toEqual(["sleep"]);
   await expect(table).toHaveAttribute("data-phase", "settled", {
     timeout: 20_000,
   });
@@ -246,10 +298,12 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   await spin();
   await expect(lever).toBeDisabled();
   await expect(lever).toBeEnabled();
+  expect(await completed(page)).toEqual([]);
   await spin();
   await expect(page.getByText("ДЖЕКПОТ", { exact: true })).toBeVisible({
     timeout: 6500,
   });
+  expect(await completed(page)).toEqual(["slot"]);
   await expect(page.locator("video")).toBeVisible();
   await expect(page.getByText("Испытать удачу ещё раз")).toHaveCount(0);
   await page.touchscreen.tap(20, 144);

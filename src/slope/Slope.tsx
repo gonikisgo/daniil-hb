@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { mediaUrl } from "../mediaUrl";
-import { saveBest } from "../navigation";
+import { markCompleted, saveBest } from "../navigation";
 import { slopeSound } from "./audio";
 import { advance, createRun, duration, liters } from "./run";
 import s from "./Slope.module.css";
@@ -70,6 +70,7 @@ export default function Slope({
         }
         if (r.time >= duration) {
           sound.current?.pause();
+          markCompleted("slope");
           setRecord(saveBest(r.beers));
           change("result");
         }

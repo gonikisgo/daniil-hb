@@ -10,7 +10,7 @@ import { clack } from "./billiardSound";
 import { guide, rack, shoot, step, width } from "./billiards";
 import type { world } from "./billiardWorld";
 import { mediaUrl } from "./mediaUrl";
-import type { useNavigation } from "./navigation";
+import { markCompleted, type useNavigation } from "./navigation";
 
 const entries = [
   { id: 2, date: "22.11.2024" },
@@ -198,6 +198,7 @@ export function Billiard({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             noise = now;
           }
           if (!hit && t.hit) {
+            markCompleted("sleep");
             setImpacted(true);
             setLine(
               t.power < 0.33 ? "Ты его даже не разбудил" : "Даня, подъём!",

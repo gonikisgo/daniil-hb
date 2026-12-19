@@ -13,7 +13,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
   const open = page !== "home" && page !== "settings" && page !== "rick";
   const [blocked, setBlocked] = useState(true);
-  const visited = progress.visited.includes("sleep");
+  const sleepDone = progress.completed.includes("sleep");
   const settings = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     if (page === "settings") settings.current?.showModal();
@@ -37,8 +37,8 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             disabled={blocked}
             aria-label="Спи спокойно"
             className={styles.sleep}
-            aria-description={visited ? "Просмотрено" : undefined}
-            data-visited={visited}
+            aria-description={sleepDone ? "Пройдено" : undefined}
+            data-visited={sleepDone}
             onClick={() => {
               play("click");
               push("sleep");
@@ -52,14 +52,14 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
             />
             <i aria-hidden="true">Zzz</i>
             <span>Спи спокойно</span>
-            {visited && <b aria-hidden="true">✓</b>}
+            {sleepDone && <b aria-hidden="true">✓</b>}
           </button>
           <button
             type="button"
             disabled={blocked}
             className={`${styles.sleep} ${styles.casino}`}
             aria-label="Сорвать куш"
-            data-visited={progress.visited.includes("slot")}
+            data-visited={progress.completed.includes("slot")}
             onClick={() => {
               play("click");
               push("slot");
@@ -67,26 +67,28 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           >
             <SlotIcon />
             <span>Сорвать куш</span>
-            {progress.visited.includes("slot") && <b aria-hidden="true">✓</b>}
+            {progress.completed.includes("slot") && <b aria-hidden="true">✓</b>}
           </button>
           <button
             type="button"
             disabled={blocked}
             className={`${styles.sleep} ${styles.slope}`}
             aria-label="Держи моё пиво"
-            data-visited={progress.visited.includes("slope")}
+            data-visited={progress.completed.includes("slope")}
             onClick={() => push("slope")}
           >
             <img src={mediaUrl("slope/icon.webp")} alt="" />
             <span>Держи моё пиво</span>
-            {progress.visited.includes("slope") && <b aria-hidden="true">✓</b>}
+            {progress.completed.includes("slope") && (
+              <b aria-hidden="true">✓</b>
+            )}
           </button>
           <button
             type="button"
             disabled={blocked}
             className={`${styles.sleep} ${styles.gym}`}
             aria-label="Жим 100 кг"
-            data-visited={progress.visited.includes("gym")}
+            data-visited={progress.completed.includes("gym")}
             onClick={() => {
               play("click");
               push("gym");
@@ -94,7 +96,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           >
             <img src={mediaUrl("gym-bar.webp")} alt="" draggable={false} />
             <span>Жим 100 кг</span>
-            {progress.visited.includes("gym") && <b aria-hidden="true">✓</b>}
+            {progress.completed.includes("gym") && <b aria-hidden="true">✓</b>}
           </button>
         </div>
         {!open && (
@@ -117,7 +119,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           onClick={() => push("settings")}
         >
           <span>
-            ✓ {progress.visited.length}/{sections.length}
+            ✓ {progress.completed.length}/{sections.length}
           </span>{" "}
           ⚙
         </button>
@@ -131,7 +133,7 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           }}
         >
           <h2>
-            Пройдено {progress.visited.length} из {sections.length}
+            Пройдено {progress.completed.length} из {sections.length}
           </h2>
           <p>Если начать заново, все отметки сотрутся на этом устройстве.</p>
           <button type="button" onClick={back}>

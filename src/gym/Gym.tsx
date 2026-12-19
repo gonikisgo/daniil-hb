@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { saveGymBest } from "../navigation";
+import { markCompleted, saveGymBest } from "../navigation";
 import { gymSound } from "./audio";
 import s from "./Gym.module.css";
 import { advance, beerUp, createRun, drink, quips, tap, weights } from "./run";
@@ -66,6 +66,7 @@ export default function Gym({
               if (kind === "rep" && r.time80) setRecord(saveGymBest(r.time80));
             });
         if (r.done) {
+          markCompleted("gym");
           change("result");
         }
         if (now - lastUI > 65) {
