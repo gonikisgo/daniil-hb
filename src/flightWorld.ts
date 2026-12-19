@@ -222,7 +222,7 @@ function aircraft() {
 
 const HAZE = 0xe4f0fa;
 // Scene clock in seconds. The world swaps inside the clouds at `cut`.
-const CUT = 11;
+export const CUT = 11;
 export const TOUCHDOWN = CUT + 3.6;
 export const PARKED = TOUCHDOWN + 3.4;
 const RISE = PARKED - 0.7;

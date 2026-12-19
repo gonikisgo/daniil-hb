@@ -1,0 +1,12 @@
+{
+  "name": "С днём рождения, Даниил!",
+  "short_name": "Даниил",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fb5ea2",
+  "theme_color": "#fb5ea2",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

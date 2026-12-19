@@ -1,6 +1,5 @@
 import { slopeLines, slopeVoice, voicePlayer } from "../voice";
-import type { Run } from "./run";
-import type { Kind } from "./world";
+import type { Cue, Run } from "./run";
 
 export function slopeSound() {
   const ctx = new AudioContext();
@@ -106,7 +105,7 @@ export function slopeSound() {
       // Duck the music under his voice.
       const level = player.busy() ? 0.3 : 0.68;
       music.gain.setTargetAtTime(t < 82.8 ? level : 0, now, 0.08);
-      const flying = t >= 83 || (t >= 44 && t < 45.4);
+      const flying = t >= 83 || r.air > 0.1 || (t >= 44 && t < 45.4);
       const silent = t >= 86.57;
       wind.frequency.setTargetAtTime(170 + speed * 32, now, 0.1);
       wind.level.setTargetAtTime(silent ? 0 : speed * 0.007, now, 0.035);
@@ -135,8 +134,21 @@ export function slopeSound() {
       }
       previous = t;
     },
-    event(kind: Kind, r: Run) {
+    trick(r: Run) {
+      if (r.jump === 0 && r.fakie) voice.event("switch", r);
+      noise("bandpass", 1300, ctx.destination, 0, 0.3, 0.3);
+      tone(240, 0.28, 0, 720, 0.09);
+    },
+    event(kind: Cue, r: Run) {
       voice.event(kind, r);
+      if (kind === "wall" || kind === "switch") return;
+      if (kind === "land") {
+        noise("lowpass", 900, ctx.destination, 0, 0.24, 0.4);
+        if (r.cleared && !r.spoiled)
+          for (const [i, hz] of [660, 880, 1320].entries())
+            tone(hz, 0.2, i * 0.07);
+        return;
+      }
       if (kind === "beer") {
         tone(920, 0.086, 0, 340, 0.22);
         noise("highpass", 3300, ctx.destination, 0.02, 0.4, 0.15);

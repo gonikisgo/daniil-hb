@@ -3,7 +3,7 @@ import { bend, course, height } from "./course";
 import { Part, prop, rider } from "./model";
 import type { Run } from "./run";
 import { sky } from "./sky";
-import { spectators } from "./spectators";
+import { skier, spectators } from "./spectators";
 
 function sign(text: string, color: string) {
   const canvas = document.createElement("canvas");
@@ -34,7 +34,7 @@ function sign(text: string, color: string) {
   return arch;
 }
 
-export type Kind = "beer" | "pickle" | "shot" | "rock" | "tree";
+export type Kind = "beer" | "pickle" | "shot" | "rock" | "tree" | "skier";
 export function world(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -104,6 +104,7 @@ export function world(canvas: HTMLCanvasElement) {
     pickle: prop("pickle"),
     rock: prop("rock"),
   };
+  const skiers = [0xff4536, 0xffbf22, 0x1de4b1, 0xff4384].map(skier);
   const dummy = new T.Object3D();
   const lift = new T.Group();
   for (const side of [-1, 1]) {
@@ -136,7 +137,7 @@ export function world(canvas: HTMLCanvasElement) {
   rampPart.box(0x1b8ab1, 0, 1.39, -2.8, 8, 0.04, 0.26, 0, 0.24);
   const ramp = rampPart.mesh();
   scene.add(ramp);
-  const objects = Array.from({ length: 8 }, () => {
+  const objects = Array.from({ length: 18 }, () => {
     const mesh = models.beer.clone();
     mesh.visible = false;
     scene.add(mesh);
@@ -219,16 +220,27 @@ export function world(canvas: HTMLCanvasElement) {
       (t > 43.5 && t < 44 ? (t - 43.5) * 1.5 : 0) +
       (t >= 44 ? 0.75 * (1 - smallJump) : 0) +
       landing * 4.25 +
+      run.air +
       (t > 82.4 && t < 83 ? (t - 82.4) * 2.5 : 0) +
       (t >= 83 ? 1.5 * (1 - jump) : 0);
     const orbit = smooth(t, 83, 85.3);
     const fall = smooth(t, 85.85, 87);
     const loose = Math.max(0, Math.min(1, (t - 84.8) / 2.2));
     player.root.position.set(x, air + fall * 0.45, 0);
-    player.pose(run, waiting ? idle : t, front, landing + hop);
+    player.pose(run, waiting ? idle : t, front, landing + hop + run.air / 2.2);
     player.root.rotation.y += hop * 0.86 - orbit * 1.52;
     player.root.rotation.x = 0.24 * landing - fall * 1.47;
     player.root.rotation.z += 0.28 * landing - 0.76 * fall;
+    if (run.jump > 0) {
+      const angle = 2 * Math.PI * smooth(run.jump, 0.06, 0.94);
+      if (run.move === "spin") player.root.rotation.y += run.side * angle;
+      else {
+        // Somersault around the waist instead of the board.
+        player.root.rotation.x = angle;
+        player.root.position.y += 0.85 * (1 - Math.cos(angle));
+        player.root.position.z = -0.85 * Math.sin(angle);
+      }
+    }
     // Once released, the board keeps its own trajectory as the rider rolls.
     inverse.copy(player.root.quaternion).invert();
     player.board.position
@@ -309,10 +321,13 @@ export function world(canvas: HTMLCanvasElement) {
       spot.visible = !!item;
       mesh.visible = !!item;
       if (!item) continue;
-      const model = models[item.kind];
+      const model =
+        item.kind === "skier"
+          ? skiers[(item.look ?? 0) % skiers.length]
+          : models[item.kind];
       mesh.geometry = model.geometry;
       mesh.material = model.material;
-      const pickup = item.kind !== "rock" && item.kind !== "tree";
+      const pickup = ["beer", "shot", "pickle"].includes(item.kind);
       onTrack(spot, item.z, item.x);
       spot.position.y += 0.04;
       spot.rotation.x =
@@ -321,6 +336,14 @@ export function world(canvas: HTMLCanvasElement) {
       onTrack(mesh, item.z, item.x);
       if (pickup) mesh.position.y += 0.45 + 0.085 * Math.sin(idle * 4 + i);
       mesh.rotation.y = pickup ? Math.sin(idle * 2 + i) * 0.7 : 0;
+      mesh.rotation.z = 0;
+      if (item.down) {
+        mesh.rotation.z = 1.45;
+        mesh.position.y += 0.3;
+      } else if (item.home !== undefined) {
+        const carve = (item.sway ?? 0) * Math.cos(t * 2 + item.home);
+        mesh.rotation.y = mesh.rotation.z = -0.5 * carve;
+      }
     }
     for (let i = 0; i < flakes.length; i += 3) {
       flakes[i + 2] = ((flakes[i + 2] + dz * 0.55 + 10) % 20) - 10;
@@ -389,7 +412,7 @@ export function world(canvas: HTMLCanvasElement) {
       }
     }
     scene.traverse(collect);
-    for (const mesh of Object.values(models)) collect(mesh);
+    for (const mesh of [...Object.values(models), ...skiers]) collect(mesh);
     for (const g of gs) g.dispose();
     for (const m of ms) {
       if ("map" in m && m.map instanceof T.Texture) m.map.dispose();

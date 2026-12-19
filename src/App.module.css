@@ -1,10 +1,31 @@
+html {
+  background: var(--bar-top, #fb5ea2);
+}
 body {
   margin: 0;
-  background: #000;
+  background: var(--bar-bottom, #fb468a);
+}
+/* Safari tints its bars from solid fixed elements touching the page edges. */
+.edge {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 4px;
+  z-index: 100;
+  pointer-events: none;
+  background: var(--bar-top);
+}
+.edge + .edge {
+  inset: auto 0 0;
+  background: var(--bar-bottom);
 }
 .screen {
   height: 100dvh;
   overflow: hidden;
+}
+@media (display-mode: standalone) {
+  .edge {
+    display: none;
+  }
 }
 .card {
   position: relative;
@@ -17,6 +38,7 @@ body {
     env(safe-area-inset-bottom) env(safe-area-inset-left);
   border: 0;
   background: linear-gradient(#fb659b, #ff226b);
+  overflow: hidden;
   appearance: none;
   touch-action: none;
   -webkit-touch-callout: none;
@@ -30,11 +52,32 @@ body {
   opacity: 0;
   transition: opacity 1.2s linear;
 }
+/* A blurred copy continues the card wherever the picture itself ends. */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background: url("/opening.jpg") center / cover;
+  filter: blur(14px);
+}
 .card img {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+}
+@media (max-aspect-ratio: 714 / 1280) {
+  .card img {
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent);
+  }
+}
+/* Phones with the Safari bars open are a little wider than the picture. */
+@media (min-aspect-ratio: 714 / 1280) and (max-aspect-ratio: 3 / 4) {
+  .card img {
+    object-fit: cover;
+  }
 }
 .card span {
   position: absolute;

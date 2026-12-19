@@ -230,7 +230,12 @@ export function rider() {
     root,
     board,
     pose(run: Run, time: number, front: number, air: number) {
-      const { turn, impact, stumble, drinks } = run;
+      const { impact, stumble, drinks } = run;
+      // Riding backwards turns the local frame around, so the lean flips too.
+      const turn = run.turn * Math.cos(Math.PI * run.stance);
+      const grab = run.grab
+        ? smooth(run.jump, 0.12, 0.35) * (1 - smooth(run.jump, 0.7, 0.92))
+        : 0;
       const riding = 1 - front;
       const panic = smooth(run.time, 84.6, 85.4);
       const elapsed = run.time - run.lastSip;
@@ -247,15 +252,16 @@ export function rider() {
         1,
         carve * 0.72 + air * 0.9 + rock + smooth(run.boost, 0, 1) * 0.52,
       );
-      root.rotation.y = -0.32 + riding * 2.59 - turn * 0.38 + tree * 0.32;
+      root.rotation.y = -0.32 + riding * 2.59 - run.turn * 0.38 + tree * 0.32;
+      root.rotation.y += Math.PI * run.stance;
       root.rotation.z = turn * 0.095;
       body.position.set(
         turn * 0.07 + sway * 0.34,
-        0.877 - tuck * 0.169 + 0.019 * Math.sin(time * 5),
+        0.877 - tuck * 0.169 - grab * 0.1 + 0.019 * Math.sin(time * 5),
         -0.11 * tuck,
       );
       body.rotation.set(
-        0.13 + tuck * 0.23 + rock * 0.25 - tree * 0.32,
+        0.13 + tuck * 0.23 + grab * 0.45 + rock * 0.25 - tree * 0.32,
         0.32 * riding - 0.68 * sip + 0.18 * turn,
         turn * 0.29 + sway - tree * 0.35,
       );
@@ -297,6 +303,7 @@ export function rider() {
           ),
           panic,
         );
+        if (side > 0) hand.lerp(target.set(0.3, -0.42, 0.3), grab);
         if (side < 0) {
           hand.lerp(target.set(-0.5, 0.87, 0.24), sip);
           mug.position.copy(hand);

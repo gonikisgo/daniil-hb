@@ -2,7 +2,7 @@ import type * as T from "three";
 import { bend, height } from "./course";
 import { Part, prop } from "./model";
 
-function skier(jacket: number) {
+export function skier(jacket: number) {
   const p = new Part();
   for (const side of [-1, 1]) {
     p.box(0x152637, side * 0.18, 0.45, 0, 0.2, 0.79, 0.24, side * 0.12);
@@ -52,8 +52,7 @@ function bath() {
 }
 
 export function spectators(scene: T.Scene) {
-  const racer = skier(0xff4536),
-    lost = skier(0xffbf22),
+  const lost = skier(0xffbf22),
     fan = skier(0x1de4b1),
     friend = skier(0xff4384),
     tub = bath();
@@ -67,15 +66,12 @@ export function spectators(scene: T.Scene) {
   fan.add(toast);
   toast.position.set(-0.53, 1.12, 0);
   toast.scale.setScalar(0.59);
-  scene.add(racer, drift, fan, friend, tub);
+  scene.add(drift, fan, friend, tub);
   return (d: number, t: number) => {
     function place(obj: T.Object3D, z: number, lane: number) {
       obj.visible = z > -64 && z < 3;
       if (obj.visible) obj.position.set(bend(d, z) + lane, height(d, z), z);
     }
-    place(racer, (t - 17) * 5, -3.84 + 0.48 * Math.sin(t * 2));
-    racer.rotation.z = 0.23 * Math.cos(t * 2);
-    racer.rotation.y = -0.23 * Math.cos(t * 2);
     // Keep the drift halfway between the course markers at 234 and 240 m.
     place(drift, d - 237, 4.96);
     place(fan, (t - 54) * 13, -4.58);

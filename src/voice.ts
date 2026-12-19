@@ -1,8 +1,7 @@
 import type { Run as GymRun } from "./gym/run";
 import { goalIndex } from "./gym/run";
 import { mediaUrl } from "./mediaUrl";
-import type { Run as SlopeRun } from "./slope/run";
-import type { Kind } from "./slope/world";
+import type { Cue, Run as SlopeRun } from "./slope/run";
 
 export const slopeLines = [
   "start",
@@ -20,6 +19,13 @@ export const slopeLines = [
   "guard",
   "tree",
   "rock",
+  "skier",
+  "wall",
+  "over",
+  "spin",
+  "flip",
+  "grab",
+  "switch",
 ] as const;
 export const gymLines = [
   "gym-start",
@@ -112,7 +118,7 @@ const cues: [number, Line][] = [
   [84.5, "brake"],
 ];
 const longest = 2.3;
-/** Timed story lines, plus at most four reactions that fit between them. */
+/** Timed story lines, plus at most six reactions that fit between them. */
 export function slopeVoice(say: Say) {
   let previous = 0,
     ended = -3,
@@ -135,7 +141,7 @@ export function slopeVoice(say: Say) {
         ended = t + length;
       }
     },
-    event(kind: Kind, r: SlopeRun) {
+    event(kind: Cue, r: SlopeRun) {
       const t = r.time;
       let line: Line | undefined;
       if (kind === "beer") {
@@ -144,12 +150,19 @@ export function slopeVoice(say: Say) {
         else if (r.drinks === 8) line = "eighth";
         else if (r.drinks === 9 && said.has("eighth")) line = "refill";
       } else if (kind === "shot") line = "shot";
-      else if (kind === "tree" || kind === "rock") {
+      else if (kind === "tree" || kind === "rock" || kind === "skier") {
         if (r.guard > 0) line = "guard";
-        else if (kind === "tree") line = "tree";
+        else if (kind !== "rock") line = kind;
         else if (r.message.startsWith("−")) line = "rock";
-      }
-      if (!line || said.has(line) || extras >= 4 || t > 76) return;
+      } else if (kind === "land") {
+        // Prefer the rarest part of the trick that he has not mentioned yet.
+        if (r.spoiled) return;
+        const parts: Line[] = [r.move];
+        if (r.grab) parts.unshift("grab");
+        if (r.cleared) parts.unshift("over");
+        line = parts.find((part) => !said.has(part));
+      } else if (kind === "wall" || kind === "switch") line = kind;
+      if (!line || said.has(line) || extras >= 6 || t > 76) return;
       if (t < ended + (line === "refill" ? 0.5 : 3)) return;
       const next = cues.find(([at]) => at > t)?.[0] ?? 0;
       if (t + longest + 3 > next) return;

@@ -39,6 +39,7 @@ git pull --ff-only
 ## Файлы и публикация
 
 - src/App.tsx содержит стартовый экран. Сертификат лежит в public/certificate.png.
+- src/bars.ts задаёт цвет краёв каждого экрана, чтобы панели Safari продолжали страницу. Совсем без панелей сайт открывается с экрана «Домой» (public/manifest.webmanifest).
 - На экранах шире телефона src/Phone.tsx показывает сайт в рамке iPhone 390 × 844, на самом телефоне рамки нет.
 - public/voucher содержит обезличенный ваучер: voucher.pdf и отрендеренную из него текстуру voucher.webp для посадки в src/flightWorld.ts. При замене PDF обнови и webp.
 - Подготовленные файлы клади в public/images, public/videos и public/audio. Используй `mediaUrl("images/photo.webp")` из src/mediaUrl.ts для учёта пути проекта.

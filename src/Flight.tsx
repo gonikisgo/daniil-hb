@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { paintBars } from "./bars";
 import styles from "./Flight.module.css";
 import { engine } from "./flightSound";
 import { mediaUrl } from "./mediaUrl";
@@ -83,11 +84,11 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
     const start = performance.now();
     const el = canvas.current;
     void import("./flightWorld")
-      .then(({ flightWorld, TOUCHDOWN, PARKED, LANDED }) => {
+      .then(({ flightWorld, CUT, TOUCHDOWN, PARKED, LANDED }) => {
         if (closed || !el) return;
         view = flightWorld(el, mediaUrl("voucher/voucher.webp"));
         const scene = view;
-        let last = 0;
+        let last = -1;
         function render(now: number) {
           if (closed) return;
           const time = (now - start) / 1000 - 2.13;
@@ -96,6 +97,8 @@ export function Flight({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           if (time >= 0) {
             scene.draw(shown);
             sky.current?.style.setProperty("--dive", `${scene.dive(shown)}`);
+            if (last < 0) paintBars(["#07458a", "#d7e2ee"]);
+            if (last < CUT && shown >= CUT) paintBars(["#b9d2ec", "#e3edf6"]);
             if (last < TOUCHDOWN && shown >= TOUCHDOWN) audio.current?.touch();
             if (last < PARKED && shown >= PARKED) audio.current?.stop();
             if (last < LANDED && shown >= LANDED) setLanded(true);

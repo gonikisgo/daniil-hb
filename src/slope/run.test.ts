@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { advance, createRun, duration, lanes } from "./run";
+import { advance, createRun, duration, lanes, trick } from "./run";
 import type { Kind } from "./world";
 
 it("runs for 90 seconds and finishes even with collisions", () => {
@@ -52,4 +52,46 @@ it("slows the final jump at the apex and stops moving on impact", () => {
   expect(distances[1]).toBeLessThan(distances[0] / 2);
   expect(distances[3]).toBeGreaterThan(distances[2] * 2);
   expect(distances[4]).toBe(0);
+});
+it("rewards a trick over a skier and only crashes without the jump", () => {
+  const r = createRun();
+  r.time = 12;
+  r.next = r.wave = lanes.length;
+  const skier = () => r.items.push({ kind: "skier", x: 0, z: -0.05 });
+  const wait = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) advance(r, 1 / 60, () => {});
+  };
+  expect(trick(r, "flip")).toBe(true);
+  wait(0.45);
+  expect(trick(r, "spin")).toBe(true);
+  expect(r.grab).toBe(true);
+  skier();
+  wait(0.8);
+  expect([r.hits, r.beers, r.tricks, r.air]).toEqual([0, 1, 1, 0]);
+  expect(r.message).toBe("Сальто + грэб +0,5 л");
+  skier();
+  skier();
+  wait(0.1);
+  expect([r.hits, r.beers]).toEqual([1, 0]);
+});
+it("cannot jump a tree and spoils the trick", () => {
+  const r = createRun();
+  r.time = 12;
+  r.next = r.wave = lanes.length;
+  trick(r, "spin");
+  for (let i = 0; i < 28; i++) advance(r, 1 / 60, () => {});
+  r.items.push({ kind: "tree", x: 0, z: -0.05 });
+  for (let i = 0; i < 60; i++) advance(r, 1 / 60, () => {});
+  expect([r.hits, r.tricks]).toEqual([1, 0]);
+});
+it("rides backwards until the finale turns him around", () => {
+  const r = createRun();
+  r.time = 78;
+  r.next = r.wave = lanes.length;
+  trick(r, "switch");
+  for (let i = 0; i < 50; i++) advance(r, 1 / 60, () => {});
+  expect(r.stance).toBeGreaterThan(0.95);
+  for (let i = 0; i < 120; i++) advance(r, 1 / 60, () => {});
+  expect(r.stance).toBeLessThan(0.01);
+  expect(trick(r, "spin")).toBe(false);
 });

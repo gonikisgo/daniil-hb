@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import styles from "./App.module.css";
+import { edgesOf, paintBars } from "./bars";
 import { Memorial } from "./Memorial";
 import { mediaUrl } from "./mediaUrl";
 import { useNavigation } from "./navigation";
@@ -7,11 +8,14 @@ import { useNavigation } from "./navigation";
 export function App() {
   const nav = useNavigation();
   const [stage, setStage] = useState<"ready" | "holding">("ready");
+  useLayoutEffect(() => paintBars(edgesOf(nav.page)), [nav.page]);
   function cancel() {
     setStage((current) => (current === "holding" ? "ready" : current));
   }
   return (
     <main className={styles.screen}>
+      <i className={styles.edge} aria-hidden="true" />
+      <i className={styles.edge} aria-hidden="true" />
       {nav.page !== "intro" ? (
         <Memorial nav={nav} />
       ) : (

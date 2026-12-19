@@ -112,6 +112,129 @@
   margin: 0 auto 1.6dvh;
   line-height: 1.45;
 }
+.moves {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  max-width: 400px;
+  margin: 0 auto 1.4dvh;
+  padding: 0;
+  list-style: none;
+}
+.moves li {
+  display: grid;
+  justify-items: center;
+  padding: 7px 2px 8px;
+  border: 1px solid #ffffff2e;
+  border-radius: 16px;
+  background: #17335fd9;
+}
+.moves b {
+  font: 900 italic 15px / 1.25 system-ui;
+}
+.moves span {
+  font-size: 12px;
+  color: #b1e6ff;
+}
+.start p b {
+  color: #ffc15e;
+}
+/* A fingertip repeats each gesture over a faint track. */
+.moves i {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+.moves i::before,
+.moves i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 20px;
+}
+.moves i::before {
+  width: 5px;
+  height: 38px;
+  background: #ffffff30;
+}
+.moves i::after {
+  width: 16px;
+  height: 16px;
+  background: #ff8224;
+  box-shadow: 0 0 0 4px #ff822440;
+}
+.moves [data-gesture="steer"]::before {
+  width: 38px;
+  height: 5px;
+}
+.moves [data-gesture="tap"]::before {
+  width: 34px;
+  height: 34px;
+  background: none;
+  border: 2px solid #ffffff60;
+  box-sizing: border-box;
+}
+.moves [data-gesture="steer"]::after {
+  animation: steer 2.2s ease-in-out infinite;
+}
+.moves [data-gesture="tap"]::after {
+  animation: tap 1.8s ease-out infinite;
+}
+.moves [data-gesture="up"]::after {
+  translate: 0 -12px;
+  animation: swipe 1.8s ease-out infinite;
+}
+.moves [data-gesture="down"]::after {
+  translate: 0 12px;
+  animation: swipe 1.8s ease-out infinite;
+  --from: -24px;
+}
+@keyframes steer {
+  0%,
+  100% {
+    transform: translateX(-13px);
+  }
+  50% {
+    transform: translateX(13px);
+  }
+}
+@keyframes tap {
+  0%,
+  20%,
+  40%,
+  100% {
+    transform: none;
+  }
+  10%,
+  30% {
+    transform: scale(0.55);
+  }
+}
+@keyframes swipe {
+  0% {
+    transform: translateY(var(--from, 24px));
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(var(--from, 24px));
+    opacity: 1;
+  }
+  50%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moves [data-gesture]::after {
+    animation: none;
+  }
+}
 .start small {
   display: block;
   margin-top: 1.5dvh;

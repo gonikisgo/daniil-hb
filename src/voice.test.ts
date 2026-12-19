@@ -22,7 +22,7 @@ it("the slope tells the whole story and keeps reactions out of its way", () => {
   expect(lines.filter((x) => main.includes(x))).toEqual(main);
   const extras = lines.filter((x) => !main.includes(x));
   expect(extras.length).toBeGreaterThan(0);
-  expect(extras.length).toBeLessThanOrEqual(4);
+  expect(extras.length).toBeLessThanOrEqual(6);
   expect(new Set(lines).size).toBe(lines.length);
   for (let i = 1; i < spoken.length; i++)
     expect(spoken[i].at).toBeGreaterThanOrEqual(spoken[i - 1].at + 2);

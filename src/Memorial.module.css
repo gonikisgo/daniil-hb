@@ -4,12 +4,19 @@
   display: grid;
   place-items: center;
   background: #0c090b;
+  overflow: hidden;
   animation: reveal 1s 0.55s both;
 }
 .frame {
   position: relative;
   width: min(100vw, 55.78dvh);
   aspect-ratio: 714 / 1280;
+}
+/* Fill the width when the Safari bars leave the screen a little shorter. */
+@media (max-aspect-ratio: 3 / 4) {
+  .frame {
+    width: 100vw;
+  }
 }
 .frame img {
   display: block;
