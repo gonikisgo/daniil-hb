@@ -5,7 +5,7 @@ export const sections = [
   "sleep",
   "slot",
   "slope",
-  "fourth",
+  "gym",
   "fifth",
   "sixth",
 ] as const;
@@ -16,6 +16,7 @@ type Page =
   | "settings"
   | "slot"
   | "slope"
+  | "gym"
   | "prize"
   | "sleep"
   | "note"
@@ -24,11 +25,11 @@ type Entry = { page: Page; run: number; depth: number };
 type Progress = {
   run: number;
   started: boolean;
-  last: "home" | "sleep" | "slot" | "slope";
+  last: "home" | "sleep" | "slot" | "slope" | "gym";
   best: number;
+  gymBest: number;
   round: number;
   visited: Section[];
-  scroll: number;
 };
 const key = "daniil-hb.progress.v1";
 function empty(): Progress {
@@ -37,9 +38,9 @@ function empty(): Progress {
     started: false,
     round: 0,
     best: 0,
+    gymBest: 0,
     last: "home",
     visited: [],
-    scroll: 0,
   };
 }
 function read(): Progress {
@@ -49,6 +50,10 @@ function read(): Progress {
       return {
         ...saved,
         best: Number.isSafeInteger(saved.best) ? saved.best : 0,
+        gymBest:
+          Number.isSafeInteger(saved.gymBest) && saved.gymBest > 0
+            ? saved.gymBest
+            : 0,
         round:
           Number.isSafeInteger(saved.round) && saved.round > 0
             ? saved.round
@@ -74,15 +79,17 @@ export function saveBest(score: number) {
   save();
   return progress.best;
 }
+// The gym record is a time in seconds: fewer is better, 0 means not beaten yet.
+export function saveGymBest(seconds: number) {
+  progress.gymBest =
+    progress.gymBest > 0 ? Math.min(progress.gymBest, seconds) : seconds;
+  save();
+  return progress.gymBest;
+}
 export function saveRound(round: number) {
   progress.round = round;
   save();
 }
-export function saveScroll(top: number) {
-  progress.scroll = top;
-  save();
-}
-
 // A fresh URL open is a "navigate"; reloads and back/forward are not. The
 // birthday card must greet fresh opens, while resume still wins on reload.
 function freshNavigate(): boolean {
@@ -106,7 +113,8 @@ function restore(): Entry {
       state.page === "home" ||
       state.page === "sleep" ||
       state.page === "slot" ||
-      state.page === "slope"
+      state.page === "slope" ||
+      state.page === "gym"
     ) {
       progress.last = state.page;
       save();
@@ -159,11 +167,15 @@ export function useNavigation() {
       page === "home" ||
       page === "sleep" ||
       page === "slot" ||
-      page === "slope"
+      page === "slope" ||
+      page === "gym"
     )
       progress.last = page;
     if (
-      (page === "sleep" || page === "slot" || page === "slope") &&
+      (page === "sleep" ||
+        page === "slot" ||
+        page === "slope" ||
+        page === "gym") &&
       !progress.visited.includes(page)
     )
       progress.visited.push(page);
