@@ -1,31 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 
+test.describe.configure({ timeout: 60000 });
 async function clearSpam(page: Page) {
-  const initials = page.locator("[data-kind='initial']");
-
-  for (let i = 0; i < 8 && (await initials.count()) > 0; i++) {
-    const before = await initials.count();
-    const cross = initials
-      .first()
-      .getByRole("button", { name: "Закрыть рекламу" });
-    for (let click = 0; click < 3; click++) {
-      await cross.dispatchEvent("click");
-      try {
-        await expect
-          .poll(async () => await initials.count(), { timeout: 1_000 })
-          .toBe(before - 1);
-        break;
-      } catch {
-        // this click dodged; click again
-      }
-    }
+  const ads = page.locator("[data-spam]");
+  for (let i = 0; i < 12 && (await ads.count()) > 0; i++) {
+    const first = ads.first();
+    const before = await first.getAttribute("data-defied");
+    const id = await first.locator("[data-ad]").getAttribute("data-ad");
+    await first.locator("[data-ad]").dispatchEvent("click");
+    await expect
+      .poll(
+        async () =>
+          (await page.locator(`[data-ad='${id}']`).count()) === 0 ||
+          (await first.getAttribute("data-defied")) !== before,
+      )
+      .toBe(true);
   }
-  const bottom = page.locator("[data-kind='recurring']");
-  if (await bottom.count())
-    await bottom
-      .getByRole("button", { name: "Закрыть рекламу" })
-      .dispatchEvent("click");
-  await expect(page.locator("[data-spam]")).toHaveCount(0);
+  await expect(ads).toHaveCount(0);
 }
 
 test("a short tap keeps the card, a full hold fades to black", async ({
@@ -52,6 +43,9 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   });
   await expect(slots.first()).toHaveAccessibleName("Спи спокойно");
   for (const slot of await slots.all()) await expect(slot).toBeDisabled();
+  await expect(page.locator("[data-kind=initial]")).toHaveCount(8, {
+    timeout: 8500,
+  });
   await clearSpam(page);
   for (const slot of (await slots.all()).slice(0, 4))
     await expect(slot).toBeEnabled();
@@ -108,6 +102,12 @@ test("a short tap keeps the card, a full hold fades to black", async ({
   await expect(table).toHaveAttribute("data-phase", "idle");
   await table.getByRole("button", { name: "Назад" }).tap();
   await expect(table).toHaveCount(0);
+  await expect(page.locator("[data-kind=sleep]")).toHaveCount(1);
+  await clearSpam(page);
+  await slots.first().tap();
+  await page.goBack();
+  await expect(slots.first()).toBeEnabled();
+  await expect(page.locator("[data-spam]")).toHaveCount(0);
 });
 
 test("native back, resume, progress and reset", async ({ page, context }) => {
@@ -118,6 +118,9 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   const sleep = page.getByRole("button", { name: "Спи спокойно" });
   await sleep.waitFor();
   await page.mouse.up();
+  await expect(page.locator("[data-kind=initial]")).toHaveCount(8, {
+    timeout: 8500,
+  });
   await clearSpam(page);
   await sleep.tap();
   const table = page.getByRole("region", { name: "Бильярдный стол" });
@@ -158,6 +161,7 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await page.goForward();
   const settings = page.getByRole("button", { name: "Прогресс и настройки" });
   await expect(settings).toContainText("1/6");
+  await expect(page.locator("[data-kind=sleep]")).toHaveCount(1);
   await clearSpam(page);
   await settings.tap();
   page.once("dialog", (dialog) => dialog.accept());
@@ -169,7 +173,9 @@ test("native back, resume, progress and reset", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: /Зажми/ })).toBeVisible();
   await page.mouse.move(150, 300);
   await page.mouse.down();
-  await expect(page.locator("[data-kind=initial]")).toHaveCount(8);
+  await expect(page.locator("[data-kind=initial]")).toHaveCount(8, {
+    timeout: 8500,
+  });
   await page.mouse.up();
 });
 test("lever, saved spins and third-spin prize", async ({ page }) => {
@@ -180,6 +186,9 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   const slot = page.getByRole("button", { name: "Сорвать куш" });
   await slot.waitFor();
   await page.mouse.up();
+  await expect(page.locator("[data-kind=initial]")).toHaveCount(8, {
+    timeout: 8500,
+  });
   await clearSpam(page);
   await slot.tap();
   const lever = page.getByRole("button", { name: "Потянуть рычаг" });
@@ -229,4 +238,8 @@ test("lever, saved spins and third-spin prize", async ({ page }) => {
   await expect(lever).toBeDisabled();
   await page.goBack();
   await expect(slot).toHaveAttribute("data-visited", "true");
+  await expect(page.locator("[data-kind=slot] a")).toHaveAttribute(
+    "href",
+    /kazino.html$/,
+  );
 });

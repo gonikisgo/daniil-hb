@@ -11,24 +11,36 @@ const LINES = [
 
 // The homemade rickroll: ten seconds of fullscreen choreography with a
 // synthesized funk track. Title card only — no lyrics, no borrowed video.
-export function RickRoll({ onDone }: { onDone: () => void }) {
+export function RickRoll({
+  onDone,
+  paused,
+}: {
+  onDone: () => void;
+  paused: boolean;
+}) {
   const done = useRef(onDone);
   done.current = onDone;
   const [stage, setStage] = useState(0);
 
+  const elapsed = useRef(0);
+  useEffect(() => startFunk(), []);
   useEffect(() => {
-    const stop = startFunk();
-    const timers = [
-      setTimeout(() => setStage(1), 3000),
-      setTimeout(() => setStage(2), 6500),
-      setTimeout(() => setStage(3), 9000),
-      setTimeout(() => done.current(), 10000),
-    ];
+    if (paused) return;
+    const start = performance.now();
+    const timers = [3000, 6500, 9000, 10000].map((at, i) =>
+      setTimeout(
+        () => {
+          if (i === 3) done.current();
+          else setStage(i + 1);
+        },
+        Math.max(0, at - elapsed.current),
+      ),
+    );
     return () => {
+      elapsed.current += performance.now() - start;
       timers.forEach(clearTimeout);
-      stop();
     };
-  }, []);
+  }, [paused]);
 
   return (
     <div className={styles.show} role="dialog" aria-label="Рикролл">

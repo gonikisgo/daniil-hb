@@ -17,12 +17,26 @@
   pointer-events: auto;
   background: rgb(0 0 0 / 28%);
 }
+.stage {
+  position: absolute;
+  inset: calc(max(6px, env(safe-area-inset-top)) + 58px)
+    max(10px, env(safe-area-inset-right))
+    calc(env(safe-area-inset-bottom) + 10px)
+    max(10px, env(safe-area-inset-left));
+}
+.stage[inert] {
+  visibility: hidden;
+}
 .ad {
   position: absolute;
   pointer-events: auto;
   filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.4));
-  max-width: calc(100% - 14px);
-  animation: pop-in 0.4s ease-out both;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+}
+.ad[data-enter="true"] {
+  animation: pop-in 0.2s ease-out;
 }
 /* Window sizes so the swarm reads as assorted popups; the big ones cover the
    frame, placement stays uniformly random. Real spam windows are loud and
@@ -39,19 +53,24 @@
 .ad[data-shape="tall"] {
   width: clamp(190px, 54vw, 240px);
 }
-.ad[data-defied="1"] {
+.ad[data-dodging="true"][data-defied="1"] {
   animation: wobble 0.45s ease;
 }
-.ad[data-defied="2"] {
+.ad[data-dodging="true"][data-defied="2"] {
   animation: wobble 0.5s ease;
 }
 .win {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   border: 2px solid;
   border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
   background: #d4d0c8;
   animation: drift 9s ease-in-out infinite alternate;
 }
 .titlebar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -76,36 +95,66 @@
 .winbtn {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 24px;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid;
   border-color: #fbfaf7 #6f6b63 #6f6b63 #fbfaf7;
   background: #d4d0c8;
   color: #241f1a;
-  font:
-    700 9px / 1 Tahoma,
-    Verdana,
-    sans-serif;
-  cursor: default;
+  cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .winbtn[data-ad] {
-  width: 44px;
-  height: 44px;
-  color: white;
-  font-size: 19px;
   background: #b72420;
+  color: white;
 }
-button.winbtn {
-  cursor: pointer;
+.winbtn span {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
 }
-/* Pressed look, but no action — like the real thing. */
+.maximize {
+  border: 2px solid;
+  border-top-width: 4px;
+}
+.minimize {
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat;
+}
+.restore::before,
+.restore::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 4px 4px;
+  border: 2px solid;
+  background: #d4d0c8;
+}
+.restore::after {
+  inset: 4px 4px 0 0;
+}
+.cross::before,
+.cross::after {
+  content: "";
+  position: absolute;
+  inset: 7px -2px auto;
+  height: 2px;
+  background: currentColor;
+  rotate: 45deg;
+}
+.cross::after {
+  rotate: -45deg;
+}
 .winbtn:active {
   border-color: #6f6b63 #fbfaf7 #fbfaf7 #6f6b63;
 }
 .body {
+  flex: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
   margin: 2px;
   background: #fff;
   padding: 10px;
@@ -143,6 +192,31 @@ button.winbtn {
   width: 100%;
   height: 90px;
 }
+.stage .ad[data-mode="max"] {
+  width: 100%;
+  height: 100%;
+}
+.ad[data-mode="max"] .win {
+  animation: none;
+}
+.ad[data-mode="max"] .body {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 16px;
+}
+.ad[data-mode="max"] .row {
+  flex-direction: column;
+  align-items: center;
+}
+.ad[data-mode="max"] .row .photo {
+  width: min(100%, 240px);
+  height: min(25dvh, 230px);
+}
+.ad[data-mode="max"] .text {
+  font-size: clamp(20px, 5vw, 26px);
+}
+
 /* Muted jewel tones per ad, a step back from the opening rainbow. */
 .win[data-tone="1"] .titlebar {
   background: linear-gradient(#37998c, #177068 60%, #10564f);
@@ -202,12 +276,12 @@ button.winbtn {
 }
 @keyframes pop-in {
   from {
-    opacity: 0;
-    transform: scale(0.7);
+    opacity: 0.3;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0);
   }
 }
 @keyframes wobble {
@@ -215,10 +289,10 @@ button.winbtn {
     transform: translate(0);
   }
   25% {
-    transform: translate(-7px, 2px);
+    transform: translate(-4px, 2px);
   }
   50% {
-    transform: translate(6px, -3px);
+    transform: translate(4px, -3px);
   }
   75% {
     transform: translate(-4px, 1px);
@@ -246,18 +320,14 @@ button.winbtn {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ad,
-  .ad[data-defied],
+  .ad[data-enter],
+  .ad[data-dodging][data-defied],
   .win,
   .cta {
     animation: none;
   }
 }
-.layer[data-paused="true"] .ad,
-.layer[data-paused="true"] .win,
-.layer[data-paused="true"] .cta {
+.layer[data-paused="true"] *,
+.layer[data-paused="true"] .ad {
   animation-play-state: paused;
-}
-.ad[inert] {
-  visibility: hidden;
 }

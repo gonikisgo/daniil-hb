@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { mediaUrl } from "./mediaUrl";
+import type { Section } from "./navigation";
 import { RickRoll } from "./RickRoll";
 import styles from "./SpamAds.module.css";
-import { play, playScreamer } from "./sounds";
+import { pauseAds, play, playScreamer } from "./sounds";
 
 // Generated spam-ad photos (thumbnails under public/images/spam).
 const SPAM_PHOTOS = [
@@ -101,492 +102,422 @@ export const SPAM_LINKS = [
   "snow",
 ] as const;
 
-// The swarm survives navigation to the landing pages: an iPhone slide-back
-// returns to the same ads, minus the window whose button was clicked.
-const STORE_KEY = "daniil-hb.spam.v1";
-
-type Stored = { run: number; ads: Ad[]; everSpawned: boolean };
-
-function readStore(run: number): Stored | null {
-  try {
-    const raw = sessionStorage.getItem(STORE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      run?: number;
-      ads?: unknown;
-      everSpawned?: boolean;
-    };
-    if (parsed.run !== run || !Array.isArray(parsed.ads)) return null;
-    return {
-      run,
-      ads: parsed.ads as Ad[],
-      everSpawned: parsed.everSpawned === true,
-    };
-  } catch {
-    /* Private browsing may disable storage. */
-    return null;
-  }
-}
-
-function writeStore(value: Stored) {
-  try {
-    sessionStorage.setItem(STORE_KEY, JSON.stringify(value));
-  } catch {
-    /* Private browsing may disable storage. */
-    return;
-  }
-}
-
 export const INITIAL_COUNT = 8;
-const RECURRING_EVERY_MS = 30_000;
-
-type Shape = "small" | "medium" | "wide" | "tall";
-
-const SHAPES: Shape[] = ["small", "medium", "wide", "tall"];
-
+const STORE_KEY = "daniil-hb.spam.v2";
+const shapes = ["small", "medium", "wide", "tall"] as const;
+type Mode = "normal" | "min" | "max";
 type Ad = {
   id: number;
-  kind: "initial" | "recurring";
-  shape: Shape;
+  kind: "initial" | Section;
+  shape: (typeof shapes)[number];
   title: string;
   photo: string;
   text: string;
+  link: string;
   drift: number;
-  x: number;
-  y?: number;
-  bottom?: string;
-  winW: number;
-  winH: number;
-  tone: number;
-  clicks: number;
-  stubborn: boolean;
   blinkDur: number;
   blinkPhase: number;
-  link: string;
+  tone: number;
+  x: number;
+  y: number;
   z: number;
+  mode: Mode;
+  pending: boolean;
+  stubborn: boolean;
+  clicks: number;
   screamer: boolean;
   rick: boolean;
-  delay?: number;
 };
+type State = { run: number; ads: Ad[]; seen: Section[] };
+const themes = {
+  sleep: {
+    text: AD_TEXTS[10],
+    title: "Аноним_3часа.exe",
+    photo: "images/spam/anna.jpg",
+    link: "girls",
+  },
+  slot: {
+    text: AD_TEXTS[5],
+    title: "халява_1млн.exe",
+    photo: "images/spam/money.jpg",
+    link: "kazino",
+  },
+  slope: {
+    text: AD_TEXTS[23],
+    title: "сноуборд.exe",
+    photo: "images/spam/snow.jpg",
+    link: "snow",
+  },
+} satisfies Partial<
+  Record<Section, Pick<Ad, "text" | "title" | "photo" | "link">>
+>;
 
-// Real windows jump to the front when touched; this counter feeds that.
-let zCounter = 0;
-
-const playOpen = () => play("open");
-const playDing = () => play("ding");
-const playReady = () => play("ready");
-const playClose = () => play("close");
-
-let nextId = 1;
-
-const rand = (min: number, max: number) => min + Math.random() * (max - min);
-
-function shuffled<T>(items: readonly T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
+function shuffle<T>(values: readonly T[]) {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+    [result[i], result[j]] = [result[j], result[i]];
   }
-  return copy;
+  return result;
 }
-
-const pick = <T,>(items: readonly T[]): T =>
-  items[Math.floor(Math.random() * items.length)];
-
-let deck = shuffled(AD_TEXTS);
-let deckIndex = 0;
-
-function nextText(): string {
-  if (deckIndex >= deck.length) {
-    deck = shuffled(AD_TEXTS);
-    deckIndex = 0;
-  }
-  return deck[deckIndex++];
+function position() {
+  return { x: Math.random() * 100, y: Math.random() * 100 };
 }
-
-let titleDeck = shuffled(TITLE_TEXTS);
-let titleIndex = 0;
-
-function nextTitle(): string {
-  if (titleIndex >= titleDeck.length) {
-    titleDeck = shuffled(TITLE_TEXTS);
-    titleIndex = 0;
-  }
-  return titleDeck[titleIndex++];
-}
-
-// Muted title-bar hues; tone 0 is the blue in the stylesheet base rule.
-let toneDeck = shuffled([0, 1, 2, 3]);
-let toneIndex = 0;
-
-function nextTone(): number {
-  if (toneIndex >= toneDeck.length) {
-    toneDeck = shuffled([0, 1, 2, 3]);
-    toneIndex = 0;
-  }
-  return toneDeck[toneIndex++];
-}
-
-function shapesFor(count: number): Shape[] {
-  const out: Shape[] = [];
-  while (out.length < count) out.push(...shuffled(SHAPES));
-  return shuffled(out).slice(0, count);
-}
-
-// The ad layer is min(100vw, 55.78dvh) wide and full height; windows may sit
-// anywhere inside it without sticking out.
-function frameBounds() {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+function windowDefaults(id: number) {
   return {
-    column: Math.min(width, 0.5578 * height),
-    maxTop: Math.max(0, height - 320),
-  };
-}
-
-// Mirrors the clamp() widths of the shapes in the stylesheet.
-function shapeWidth(shape: Shape): number {
-  const width = window.innerWidth;
-  if (shape === "small") return Math.min(Math.max(210, 0.6 * width), 280);
-  if (shape === "tall") return Math.min(Math.max(190, 0.54 * width), 240);
-  if (shape === "medium") return Math.min(Math.max(250, 0.74 * width), 330);
-  return Math.min(Math.max(290, 0.86 * width), 390);
-}
-
-// Rough rendered height, used only to keep windows inside the frame.
-function shapeHeight(shape: Shape, width: number, text: string): number {
-  if (shape === "tall") {
-    const chars = Math.max(8, (width - 24) / 10);
-    const lines = Math.max(2, Math.ceil(text.length / chars));
-    return 195 + lines * 22;
-  }
-  const chars = Math.max(8, (width - 64 - 24) / 10.5);
-  const lines = Math.max(2, Math.ceil(text.length / chars));
-  return 105 + Math.max(64, lines * 24);
-}
-
-// Uniformly random spot of the frame for a window of width w: the size does
-// the covering, not the placement density.
-function uniformPlace(w: number): { x: number; y: number } {
-  const { column, maxTop } = frameBounds();
-  return {
-    x: Math.round(rand(0, Math.max(0, column - w))),
-    y: Math.round(rand(0, maxTop)),
-  };
-}
-
-function makeRecurring(text: string): Ad {
-  const shape = pick(SHAPES);
-  const winW = shapeWidth(shape);
-  const { column } = frameBounds();
-  return {
-    id: nextId++,
-    kind: "recurring",
-    shape,
-    title: nextTitle(),
-    photo: pick(SPAM_PHOTOS),
-    text,
-    drift: rand(6.5, 11),
-    winW,
-    winH: shapeHeight(shape, winW, text),
-    tone: nextTone(),
+    id,
+    z: id,
+    mode: "normal" as const,
+    pending: true,
     clicks: 0,
     stubborn: false,
-    blinkDur: rand(0.8, 1.7),
-    blinkPhase: rand(0, 2),
-    link: pick(SPAM_LINKS),
-    z: ++zCounter,
     screamer: false,
     rick: false,
-    x: Math.round(rand(0, Math.max(0, column - winW))),
-    bottom: `calc(env(safe-area-inset-bottom) + ${rand(1, 11).toFixed(1)}%)`,
+    drift: 6.5 + Math.random() * 4.5,
+    blinkDur: 0.8 + Math.random() * 0.9,
+    blinkPhase: Math.random() * 2,
+    tone: id % 4,
+    ...position(),
   };
 }
+function initialAds(): Ad[] {
+  const reserved = Object.values(themes);
+  const titles = shuffle(
+    TITLE_TEXTS.filter(
+      (title) => !reserved.some((theme) => theme.title === title),
+    ),
+  );
+  const photos = shuffle(
+    SPAM_PHOTOS.filter(
+      (photo) => !reserved.some((theme) => theme.photo === photo),
+    ),
+  );
+  const links = shuffle(
+    SPAM_LINKS.filter((link) => !reserved.some((theme) => theme.link === link)),
+  );
+  const texts = shuffle(
+    AD_TEXTS.filter((text) => !reserved.some((theme) => theme.text === text)),
+  );
+  const sizes = shuffle([...shapes, ...shapes]);
+  const [first, second, screamer] = shuffle(
+    texts
+      .slice(0, INITIAL_COUNT)
+      .map((_, i) => i)
+      .filter((i) => i !== RICK_INDEX),
+  );
+  return texts.slice(0, INITIAL_COUNT).map((text, index) => ({
+    ...windowDefaults(index + 1),
+    kind: "initial",
+    shape: sizes[index],
+    title: titles[index],
+    photo: photos[index],
+    link: links[index],
+    text,
+    stubborn: index === first || index === second,
+    screamer: index === screamer,
+    rick: index === RICK_INDEX,
+  }));
+}
+let fallback: State | undefined;
+function read(run: number): State | undefined {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+    if (
+      saved?.run === run &&
+      Array.isArray(saved.ads) &&
+      Array.isArray(saved.seen)
+    )
+      return saved;
+  } catch {
+    /* Storage unavailable. */
+  }
+  return fallback?.run === run ? fallback : undefined;
+}
+function save(state: State) {
+  fallback = state;
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch {
+    /* Keep the in-memory copy. */
+  }
+}
 
+function loadAds(
+  run: number,
+  visited: Section[],
+  giftReceived: boolean,
+): State {
+  if (giftReceived) return { run, ads: [], seen: [...visited] };
+  let state = read(run);
+  if (!state) {
+    // Preserve dismissed windows when upgrading from tab-only storage.
+    let ads: Ad[] | undefined;
+    try {
+      const old = JSON.parse(
+        sessionStorage.getItem("daniil-hb.spam.v1") ?? "null",
+      );
+      if (old?.run === run && Array.isArray(old.ads)) {
+        ads = old.ads
+          .filter((ad: Ad) => ad.kind === "initial")
+          .map((ad: Ad) => ({
+            ...ad,
+            ...position(),
+            mode: "normal",
+            pending: false,
+            screamer: ad.screamer && !ad.rick,
+          }));
+      }
+    } catch {
+      /* No earlier session. */
+    }
+    return { run, ads: ads ?? initialAds(), seen: [...visited] };
+  }
+  for (const section of visited) {
+    if (state.seen.includes(section) || !(section in themes)) continue;
+    const ad: Ad = {
+      ...windowDefaults(
+        INITIAL_COUNT + Object.keys(themes).indexOf(section) + 1,
+      ),
+      ...themes[section as keyof typeof themes],
+      kind: section,
+      shape: "wide",
+      x: 50,
+      y: 82,
+    };
+    state = { run, ads: [...state.ads, ad], seen: [...state.seen, section] };
+  }
+  return state;
+}
+
+type Props = {
+  run: number;
+  visited: Section[];
+  giftReceived: boolean;
+  paused: boolean;
+  rickOpen: boolean;
+  openRick: () => void;
+  closeRick: () => void;
+  onBlocked: (blocked: boolean) => void;
+};
 export function SpamAds({
   run,
+  visited,
+  giftReceived,
   paused,
+  rickOpen,
+  openRick,
+  closeRick,
   onBlocked,
-}: {
-  run: number;
-  paused: boolean;
-  onBlocked: (blocked: boolean) => void;
-}) {
-  const [rickOpen, setRickOpen] = useState(false);
-  const [ads, setAds] = useState<Ad[]>(() => {
-    const stored = readStore(run);
-    if (stored) {
-      for (const ad of stored.ads) {
-        nextId = Math.max(nextId, ad.id + 1);
-        zCounter = Math.max(zCounter, ad.z);
-      }
-      return stored.ads;
+}: Props) {
+  const [state, setState] = useState(() => loadAds(run, visited, giftReceived));
+  const [appearing, setAppearing] = useState<number>();
+  const [dodging, setDodging] = useState<number>();
+  const ads = state.ads;
+  const blocked = !giftReceived && (ads.length > 0 || rickOpen);
+  useLayoutEffect(() => onBlocked(blocked), [onBlocked, blocked]);
+  useLayoutEffect(() => {
+    if (giftReceived) save({ run, ads: [], seen: [...visited] });
+    else save(state);
+  }, [state, run, giftReceived, visited]);
+  useEffect(() => {
+    function restore() {
+      const saved = read(run);
+      if (saved) setState(saved);
+      setDodging(undefined);
+      setAppearing(undefined);
     }
-    const shapes = shapesFor(INITIAL_COUNT);
-    const texts = shuffled(AD_TEXTS).slice(0, INITIAL_COUNT);
-    // Only a couple of windows play hard to close; the friend must not rage
-    // quit after the fifth dodge.
-    const stubborn = new Set(
-      shuffled(texts.map((_, index) => index)).slice(0, 2),
+    function sync(event: StorageEvent) {
+      if (event.key === STORE_KEY && event.newValue !== JSON.stringify(state))
+        restore();
+    }
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("storage", sync);
+    };
+  }, [run, state]);
+
+  useLayoutEffect(() => {
+    if (!paused) return;
+    pauseAds(true);
+    return () => pauseAds(false);
+  }, [paused]);
+
+  const next = ads.find((ad) => ad.pending);
+  const frozen = paused || rickOpen || giftReceived;
+  useEffect(() => {
+    if (frozen || !next) return;
+    const timer = setTimeout(
+      () => {
+        play("open", true);
+        setAppearing(next.id);
+        setState((prev) => ({
+          ...prev,
+          ads: prev.ads.map((ad) =>
+            ad.id === next.id ? { ...ad, pending: false } : ad,
+          ),
+        }));
+      },
+      next.kind !== "initial" ? 0 : next.id === 1 ? 1700 : 220,
     );
-    // One window of the swarm closes with a siren-and-scream jump scare.
-    const screamerIndex = Math.floor(Math.random() * INITIAL_COUNT);
-    return texts.map((text, index) => {
-      const shape = shapes[index];
-      const winW = shapeWidth(shape);
-      const winH = shapeHeight(shape, winW, text);
-      const { x, y } = uniformPlace(winW);
+    return () => clearTimeout(timer);
+  }, [next, frozen]);
+  const update = useCallback((id: number, changes: Partial<Ad>) => {
+    setState((prev) => {
+      const z = 1 + Math.max(0, ...prev.ads.map((a) => a.z));
       return {
-        id: nextId++,
-        kind: "initial" as const,
-        shape,
-        title: nextTitle(),
-        photo: pick(SPAM_PHOTOS),
-        text,
-        drift: rand(6.5, 11),
-        delay: 1.7 + index * 0.22,
-        winW,
-        winH,
-        tone: nextTone(),
-        clicks: 0,
-        stubborn: stubborn.has(index),
-        blinkDur: rand(0.8, 1.7),
-        blinkPhase: rand(0, 2),
-        link: pick(SPAM_LINKS),
-        z: ++zCounter,
-        screamer: index === screamerIndex,
-        rick: index === RICK_INDEX,
-        x: Math.round(x),
-        y: Math.round(y),
+        ...prev,
+        ads: prev.ads.map((ad) =>
+          ad.id === id ? { ...ad, ...changes, z } : ad,
+        ),
       };
     });
-  });
-
-  // The bottom cycle starts as soon as four of the swarm are gone.
-  const thinned =
-    INITIAL_COUNT - ads.filter((ad) => ad.kind === "initial").length >= 4;
-  const recurringOpen = ads.some((ad) => ad.kind === "recurring");
-  const [everSpawned, setEverSpawned] = useState(
-    () => readStore(run)?.everSpawned ?? false,
-  );
-
-  const blocked = ads.length > 0 || rickOpen;
-  useLayoutEffect(() => onBlocked(blocked), [onBlocked, blocked]);
-  // Keep the swarm across page switches and slide-backs.
+  }, []);
+  const expanded = ads.some((ad) => ad.mode === "max");
   useEffect(() => {
-    writeStore({ run, ads, everSpawned });
-  }, [run, ads, everSpawned]);
-
-  const sounded = useRef(new Set<number>());
-  useEffect(() => {
-    if (paused) return;
-    const timers = ads
-      .filter((ad) => !sounded.current.has(ad.id))
-      .map((ad) =>
-        setTimeout(
-          () => {
-            sounded.current.add(ad.id);
-            playOpen();
-          },
-          (ad.delay ?? 0) * 1000,
-        ),
-      );
-    return () => {
-      timers.forEach(clearTimeout);
-    };
-  }, [ads, paused]);
-
-  const remaining = useRef(RECURRING_EVERY_MS);
-  useEffect(() => {
-    if (!thinned || recurringOpen) {
-      remaining.current = RECURRING_EVERY_MS;
-      return;
-    }
-    if (paused) return;
-    const started = performance.now();
-    const timer = setTimeout(() => {
-      const popup = makeRecurring(nextText());
-      setAds((current) =>
-        current.some((ad) => ad.kind === "recurring")
-          ? current
-          : [...current, popup],
-      );
-    }, remaining.current);
-    return () => {
-      clearTimeout(timer);
-      remaining.current = Math.max(
-        0,
-        remaining.current - (performance.now() - started),
-      );
-    };
-  }, [thinned, recurringOpen, paused]);
-
-  // Touching a background window brings it to the front, like a real one.
-  function bringToFront(id: number) {
-    setAds((current) =>
-      current.map((ad) => (ad.id === id ? { ...ad, z: ++zCounter } : ad)),
-    );
+    if (frozen || expanded || next || ads.length < 2) return;
+    const timer = setTimeout(() => update(shuffle(ads)[0].id, {}), 4000);
+    return () => clearTimeout(timer);
+  }, [ads, frozen, expanded, next, update]);
+  function remove(id: number) {
+    const result = { ...state, ads: ads.filter((ad) => ad.id !== id) };
+    save(result);
+    setState(result);
   }
-
-  // Spam windows fight for attention: every few seconds one steals the
-  // front, so even a fully buried window eventually becomes tappable.
-  useEffect(() => {
-    if (paused || rickOpen) return;
-    const timer = setInterval(() => {
-      setAds((current) => {
-        if (current.length === 0) return current;
-        const thief = Math.floor(Math.random() * current.length);
-        return current.map((ad, i) =>
-          i === thief ? { ...ad, z: ++zCounter } : ad,
-        );
+  function onCross(ad: Ad) {
+    if (ad.stubborn && ad.clicks < 2) {
+      play("ding", true);
+      if (ad.clicks === 1) play("ready", true);
+      setDodging(ad.id);
+      update(ad.id, {
+        ...position(),
+        clicks: ad.clicks + 1,
+        mode: "normal",
+        text: shuffle(ad.clicks === 0 ? BEG_TEXTS : ANGRY_TEXTS)[0],
       });
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [paused, rickOpen]);
-
-  // Write the swarm minus this window before the landing page loads, so a
-  // slide-back returns to the same ads without the clicked one.
-  function onCta(id: number) {
-    play("click");
-    writeStore({ run, ads: ads.filter((ad) => ad.id !== id), everSpawned });
-  }
-
-  // Like real ads: a stubborn window dodges the first two cross clicks — it
-  // wobbles, jumps to another spot, first begs then gets offended — and only
-  // the third closes it. Easy windows die on the first click.
-  function onCross(id: number) {
-    const target = ads.find((ad) => ad.id === id);
-    if (!target) return;
-    if (target.stubborn && target.clicks < 2) {
-      const { x, y } = uniformPlace(target.winW);
-      const stage = target.clicks + 1;
-      playDing();
-      // The window becomes closable only now; announce it like a real prompt.
-      if (stage === 2) playReady();
-      setAds((current) =>
-        current.map((ad) =>
-          ad.id === id
-            ? {
-                ...ad,
-                clicks: stage,
-                x: Math.round(x),
-                y: Math.round(y),
-                bottom: undefined,
-                text: stage === 1 ? pick(BEG_TEXTS) : pick(ANGRY_TEXTS),
-              }
-            : ad,
-        ),
-      );
       return;
     }
-    if (target.screamer) playScreamer();
-    else playClose();
-    const next = ads.filter((ad) => ad.id !== id);
-    const thinnedNow =
-      INITIAL_COUNT - next.filter((ad) => ad.kind === "initial").length >= 4;
-    const waiting = next.some((ad) => ad.kind === "recurring");
-    if (thinnedNow && !waiting && !everSpawned) {
-      setEverSpawned(true);
-      setAds([...next, makeRecurring(nextText())]);
-      return;
-    }
-    setAds(next);
+    if (ad.screamer) playScreamer();
+    else play("close", true);
+    remove(ad.id);
   }
-
+  if (giftReceived) return null;
   return (
     <div className={styles.layer} data-blocked={blocked} data-paused={paused}>
-      {ads.map((ad) => (
-        <div
-          key={ad.id}
-          data-spam=""
-          data-kind={ad.kind}
-          data-shape={ad.shape}
-          data-defied={ad.clicks === 0 ? undefined : String(ad.clicks)}
-          className={styles.ad}
-          inert={rickOpen}
-          onPointerDown={() => bringToFront(ad.id)}
-          style={{
-            left: `clamp(7px,${ad.x}px,100% - min(${ad.winW}px,100% - 14px) - 7px)`,
-            zIndex: ad.z,
-            ...(ad.bottom === undefined
-              ? {
-                  top: `clamp(calc(max(6px, env(safe-area-inset-top)) + 56px),${ad.y ?? 0}px,100% - ${ad.winH + 35}px)`,
-                }
-              : { bottom: ad.bottom }),
-            animationDelay: ad.delay === undefined ? undefined : `${ad.delay}s`,
-          }}
-        >
-          <div
-            className={styles.win}
-            style={{ animationDuration: `${ad.drift}s` }}
-            data-tone={ad.tone}
-          >
-            <div className={styles.titlebar}>
-              <span className={styles.title}>{ad.title}</span>
-              <span className={styles.winbtns}>
-                <button
-                  type="button"
-                  className={styles.winbtn}
-                  aria-label="Свернуть"
-                >
-                  _
-                </button>
-                <button
-                  type="button"
-                  className={styles.winbtn}
-                  aria-label="Развернуть"
-                >
-                  □
-                </button>
-                <button
-                  type="button"
-                  data-ad={ad.id}
-                  className={styles.winbtn}
-                  aria-label="Закрыть рекламу"
-                  onClick={() => onCross(ad.id)}
-                >
-                  ✕
-                </button>
-              </span>
-            </div>
-            <div className={styles.body}>
-              <div className={styles.row}>
-                <img
-                  className={styles.photo}
-                  src={mediaUrl(ad.photo)}
-                  alt=""
-                  draggable={false}
-                />
-                <p className={styles.text}>{ad.text}</p>
-              </div>
-              <a
-                className={styles.cta}
-                href={ad.rick ? RICK_URL : mediaUrl(`spam/${ad.link}.html`)}
-                onClick={(event) => {
-                  // The trap plays its own show instead of leaving the site.
-                  if (ad.rick) {
-                    event.preventDefault();
-                    setRickOpen(true);
-                    setAds((current) =>
-                      current.filter((item) => item.id !== ad.id),
-                    );
-                  }
-                  onCta(ad.id);
-                }}
-                style={{
-                  // Own tempo and phase per window, so the swarms never pulse
-                  // in unison.
-                  animationDuration: `${ad.blinkDur}s`,
-                  animationDelay: `-${ad.blinkPhase}s`,
-                }}
+      <div className={styles.stage} inert={rickOpen}>
+        {ads
+          .filter((ad) => !ad.pending)
+          .map((ad) => (
+            <div
+              key={ad.id}
+              data-spam=""
+              data-kind={ad.kind}
+              data-shape={ad.shape}
+              data-mode={ad.mode}
+              data-enter={ad.id === appearing}
+              data-defied={ad.clicks || undefined}
+              data-dodging={ad.id === dodging}
+              className={styles.ad}
+              onPointerDown={() => update(ad.id, {})}
+              style={{
+                left: `${ad.x}%`,
+                top: `${ad.y}%`,
+                translate: `-${ad.x}% -${ad.y}%`,
+                zIndex: ad.z,
+              }}
+            >
+              <div
+                className={styles.win}
+                style={{ animationDuration: `${ad.drift}s` }}
+                data-tone={ad.tone}
               >
-                {CTA_TEXT}
-              </a>
+                <div className={styles.titlebar}>
+                  <span className={styles.title}>{ad.title}</span>
+                  <span className={styles.winbtns}>
+                    <button
+                      type="button"
+                      className={styles.winbtn}
+                      aria-label={
+                        ad.mode === "min" ? "Восстановить" : "Свернуть"
+                      }
+                      onClick={() =>
+                        update(ad.id, {
+                          mode: ad.mode === "min" ? "normal" : "min",
+                        })
+                      }
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={
+                          ad.mode === "min" ? styles.restore : styles.minimize
+                        }
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.winbtn}
+                      aria-label={
+                        ad.mode === "max" ? "Восстановить" : "Развернуть"
+                      }
+                      onClick={() =>
+                        update(ad.id, {
+                          mode: ad.mode === "max" ? "normal" : "max",
+                        })
+                      }
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={
+                          ad.mode === "max" ? styles.restore : styles.maximize
+                        }
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      data-ad={ad.id}
+                      className={styles.winbtn}
+                      aria-label="Закрыть рекламу"
+                      onClick={() => onCross(ad)}
+                    >
+                      <span aria-hidden="true" className={styles.cross} />
+                    </button>
+                  </span>
+                </div>
+                <div className={styles.body} hidden={ad.mode === "min"}>
+                  <div className={styles.row}>
+                    <img
+                      className={styles.photo}
+                      src={mediaUrl(ad.photo)}
+                      alt=""
+                      draggable={false}
+                    />
+                    <p className={styles.text}>{ad.text}</p>
+                  </div>
+                  <a
+                    className={styles.cta}
+                    href={ad.rick ? RICK_URL : mediaUrl(`spam/${ad.link}.html`)}
+                    onClick={(event) => {
+                      if (ad.rick) {
+                        event.preventDefault();
+                        openRick();
+                      }
+                      play("click", true);
+                      remove(ad.id);
+                    }}
+                    style={{
+                      animationDuration: `${ad.blinkDur}s`,
+                      animationDelay: `${-ad.blinkPhase}s`,
+                    }}
+                  >
+                    {CTA_TEXT}
+                  </a>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ))}
-      {rickOpen ? <RickRoll onDone={() => setRickOpen(false)} /> : null}
+          ))}
+      </div>
+      {rickOpen && <RickRoll paused={paused} onDone={closeRick} />}
     </div>
   );
 }

@@ -9,10 +9,11 @@ export const sections = [
   "fifth",
   "sixth",
 ] as const;
-type Section = (typeof sections)[number];
+export type Section = (typeof sections)[number];
 type Page =
   | "intro"
   | "home"
+  | "rick"
   | "settings"
   | "slot"
   | "slope"
@@ -21,10 +22,11 @@ type Page =
   | "sleep"
   | "note"
   | number;
-type Entry = { page: Page; run: number; depth: number };
+type Entry = { page: Page; run: number; depth: number; overRick?: boolean };
 type Progress = {
   run: number;
   started: boolean;
+  giftReceived: boolean;
   last: "home" | "sleep" | "slot" | "slope" | "gym";
   best: number;
   gymBest: number;
@@ -36,6 +38,7 @@ function empty(): Progress {
   return {
     run: Date.now(),
     started: false,
+    giftReceived: false,
     round: 0,
     best: 0,
     gymBest: 0,
@@ -49,6 +52,7 @@ function read(): Progress {
     if (saved && Number.isFinite(saved.run) && Array.isArray(saved.visited)) {
       return {
         ...saved,
+        giftReceived: saved.giftReceived === true,
         best: Number.isSafeInteger(saved.best) ? saved.best : 0,
         gymBest:
           Number.isSafeInteger(saved.gymBest) && saved.gymBest > 0
@@ -180,7 +184,12 @@ export function useNavigation() {
     )
       progress.visited.push(page);
     save();
-    const next = { run: progress.run, page, depth: entry.depth + 1 };
+    const next = {
+      run: progress.run,
+      page,
+      depth: entry.depth + 1,
+      overRick: page === "settings" && entry.page === "rick",
+    };
     history.pushState(next, "");
     setEntry(next);
   }
@@ -192,6 +201,12 @@ export function useNavigation() {
   }
   return {
     page: entry.page,
+    rickOpen: entry.page === "rick" || entry.overRick === true,
+    receiveGift: () => {
+      progress.giftReceived = true;
+      save();
+      setEntry({ ...entry });
+    },
     progress,
     push,
     back: () => history.back(),

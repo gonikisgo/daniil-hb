@@ -5,13 +5,36 @@ const EMOJI = ["🍺", "", "💋", "🎰", "💎", "🎟", "", "💸"];
 const btn = document.querySelector(".cta");
 
 if (btn) {
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "spam-close";
+  close.setAttribute("aria-label", "Закрыть рекламу");
+  close.textContent = "✕";
+  close.addEventListener("click", () => {
+    if (
+      document.referrer &&
+      new URL(document.referrer).origin === location.origin &&
+      history.length > 1
+    )
+      history.back();
+    else location.replace("../");
+  });
+  document.body.prepend(close);
   const style = document.createElement("style");
   style.textContent = `
+    body {padding-top:48px;overflow-x:hidden;}
+    .spam-close{
+      position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:max(10px,env(safe-area-inset-right));z-index:20;
+      box-sizing:border-box;width:44px;height:44px;
+      color:#fff;background:#b72420;border:2px outset #ddd;
+      font:700 19px/1 Tahoma,sans-serif;touch-action:manipulation;
+    }
     .spam-toast {
       position: fixed;
       left: 12px;
-      right: 12px;
-      bottom: calc(env(safe-area-inset-bottom) + 12px);
+      top:calc(env(safe-area-inset-top) + 6px);
+      right:calc(max(10px,env(safe-area-inset-right)) + 50px);
+      pointer-events:none;margin:0;
       background: #171114;
       color: #fff;
       border: 2px solid #fff;
@@ -57,11 +80,21 @@ if (btn) {
       document.body.append(el);
     }
     el.textContent = text;
+    el.style.removeProperty("top");
+    el.style.removeProperty("bottom");
+    if (
+      btn.getBoundingClientRect().top <
+      el.getBoundingClientRect().bottom + 10
+    ) {
+      el.style.top = "auto";
+      el.style.bottom = "calc(env(safe-area-inset-bottom) + 10px)";
+    }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.remove(), 2200);
   }
 
   function burst() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const x = window.innerWidth / 2;
     const y = window.innerHeight / 2;
     for (let i = 0; i < 14; i++) {

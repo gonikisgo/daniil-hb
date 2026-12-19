@@ -25,12 +25,28 @@ if (typeof Audio !== "undefined") {
   }
 }
 
-export function play(name: SoundName) {
+const activeAds = new Set<HTMLAudioElement>();
+export function pauseAds(paused: boolean) {
+  for (const node of activeAds) {
+    if (paused) node.pause();
+    else void node.play().catch(() => activeAds.delete(node));
+  }
+  for (const ctx of [audioCtx, screamerCtx]) {
+    if (ctx) void (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
+  }
+}
+
+export function play(name: SoundName, ad = false) {
   const base = players[name];
   if (!base) return;
   const node = base.cloneNode(true) as HTMLAudioElement;
   node.volume = 0.5;
-  node.play().catch(() => {
+  if (ad) {
+    activeAds.add(node);
+    node.onended = () => activeAds.delete(node);
+  }
+  node.play().catch((error) => {
+    if (error.name !== "AbortError") activeAds.delete(node);
     /* Autoplay policy or missing audio device. */
   });
 }

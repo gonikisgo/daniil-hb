@@ -1,118 +1,86 @@
 import { expect, test } from "@playwright/test";
 import { INITIAL_COUNT } from "../src/SpamAds";
 
-test("spam ads float over the memorial and respawn at the bottom every 30 s", async ({
+test("window controls, saved attempts, stacking and no recurring timer", async ({
   page,
 }) => {
   await page.clock.install();
   await page.goto("./");
-  const image = page.getByRole("img");
-  await image.evaluate((img: HTMLImageElement) => img.decode());
-  const card = page.getByRole("button", { name: /Зажми экран/ });
-  await page.mouse.move(195, 421);
-  await page.mouse.down();
-  await expect(card).toHaveCount(0, { timeout: 3000 });
-  await page.mouse.up();
-
+  await page.getByRole("button", { name: /Зажми/ }).focus();
+  await page.keyboard.down("Space");
   const ads = page.locator("[data-spam]");
-  const closes = page.getByRole("button", { name: "Закрыть рекламу" });
-  await expect(ads).toHaveCount(INITIAL_COUNT);
-
-  // The buttons lead to real landing pages…
-  const cta = page.locator("a", { hasText: "ЖМИ СЮДА" }).first();
-  await expect(cta).toHaveAttribute("href", /spam\/[a-z]+\.html$/);
-  // …except one window, which is a trap.
-  const hrefs = await page
-    .locator("[data-spam] a")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-  expect(hrefs.filter((href) => href?.includes("dQw4w9WgXcQ"))).toHaveLength(1);
-
-  // Even if another window's close button lies under the tap, don't close it.
+  const settings = page.getByLabel("Прогресс и настройки");
+  await settings.waitFor();
+  await page.keyboard.up("Space");
+  await expect(ads).toHaveCount(0);
+  await expect(page.getByLabel("Спи спокойно")).toBeDisabled();
+  await settings.tap();
+  await page.clock.runFor(5000);
+  await expect(ads).toHaveCount(0);
+  await page.goBack();
+  await expect(ads).toHaveCount(INITIAL_COUNT, { timeout: 8000 });
+  const texts = await ads.locator("p").allTextContents();
+  expect(new Set(texts).size).toBe(INITIAL_COUNT);
+  const state = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("daniil-hb.spam.v2") ?? "null"),
+  );
+  const hard = state.ads.filter((a: { stubborn: boolean }) => a.stubborn);
+  expect(hard).toHaveLength(2);
+  expect(
+    state.ads.filter((a: { screamer: boolean }) => a.screamer),
+  ).toHaveLength(1);
+  expect(
+    state.ads.some(
+      (a: { screamer: boolean; rick: boolean }) => a.screamer && a.rick,
+    ),
+  ).toBe(false);
+  const chosen = ads.filter({ has: page.locator(`[data-ad='${hard[0].id}']`) });
   const behind = await ads.nth(1).locator("[data-ad]").boundingBox();
-  if (!behind) throw Error("Missing close button");
+  if (!behind) throw Error("Missing cross");
   await ads.first().dispatchEvent("pointerdown", {
     clientX: behind.x + 10,
     clientY: behind.y + 10,
   });
-  await expect(ads).toHaveCount(INITIAL_COUNT);
+  await expect(ads).toHaveCount(8);
   await expect(ads.nth(1)).not.toHaveAttribute("data-defied", "1");
-
-  // Touching a background window brings it to the front, like a real one.
-  await ads.nth(0).dispatchEvent("pointerdown");
   const z = await ads.evaluateAll((nodes) =>
     nodes.map((node) => Number(getComputedStyle(node).zIndex)),
   );
   expect(z[0]).toBe(Math.max(...z));
-
-  // Nothing respawns while at least one initial ad is still open.
-  await page.clock.runFor(60_000);
-  await expect(ads).toHaveCount(INITIAL_COUNT);
-
-  // The windows drift and may overlap, so close them directly. A couple of
-  // them dodge two cross clicks before closing; the rest close at once.
-  // Only the initial swarm is closed here: clearing its last window also
-  // spawns the bottom popup, so total counts would shift mid-loop. Poll the
-  // count instead of reading it right after the click: React may not have
-  // committed yet.
-  const initials = page.locator("[data-kind='initial']");
-  for (let i = 0; i < INITIAL_COUNT; i++) {
-    const before = await initials.count();
-    const cross = initials
-      .first()
-      .getByRole("button", { name: "Закрыть рекламу" });
-    for (let click = 0; click < 3; click++) {
-      await cross.dispatchEvent("click");
-      try {
-        await expect
-          .poll(async () => await initials.count(), { timeout: 1_000 })
-          .toBe(before - 1);
-        break;
-      } catch {
-        // this click dodged; click again
-      }
-    }
-  }
-  // The bottom popup has already appeared after the fourth dismissal.
-  await expect(ads).toHaveCount(1);
-  const viewport = page.viewportSize();
-  const box = await ads.first().boundingBox();
-  expect(viewport).not.toBeNull();
-  expect(box).not.toBeNull();
-  if (viewport && box) {
-    // Tall windows reach high up; the bottom edge in the lower quarter is the
-    // signal that the popup lives at the bottom.
-    expect(box.y + box.height).toBeGreaterThanOrEqual(viewport.height * 0.75);
-  }
-
-  const settings = page.getByRole("button", { name: "Прогресс и настройки" });
-  const sleep = page.getByRole("button", { name: "Спи спокойно" });
-  await expect(sleep).toBeDisabled();
-  await settings.tap();
-  await page.getByRole("button", { name: "Продолжить" }).tap();
-  await expect(sleep).toBeDisabled();
-  await expect(ads).toHaveCount(1);
-
-  // …closing it arms the next one for 30 s later, and nothing stacks up
-  // while it stays open.
-  await closes.first().dispatchEvent("click");
+  await chosen.locator("[data-ad]").dispatchEvent("click");
+  await expect(chosen).toHaveAttribute("data-defied", "1");
+  const bounds = await chosen
+    .locator("button")
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => button instanceof HTMLButtonElement)
+        .map((button) => [
+          button.offsetWidth,
+          button.offsetHeight,
+          button.offsetTop,
+        ]),
+    );
+  expect(bounds).toHaveLength(3);
+  for (const [w, h, y] of bounds)
+    expect([w, h, y]).toEqual([44, 44, bounds[0][2]]);
+  await chosen.getByLabel("Свернуть").dispatchEvent("click");
+  await expect(chosen.locator("a")).toBeHidden();
+  await page.reload();
+  await expect(chosen).toHaveAttribute("data-mode", "min");
+  await expect(chosen).toHaveAttribute("data-defied", "1");
+  await chosen.getByLabel("Развернуть").dispatchEvent("click");
+  await expect(chosen).toHaveAttribute("data-mode", "max");
+  await page.reload();
+  await expect(chosen).toHaveAttribute("data-mode", "max");
+  await chosen.getByLabel("Восстановить").dispatchEvent("click");
+  await expect(chosen).toHaveAttribute("data-mode", "normal");
+  for (let i = 0; i < 11; i++)
+    await ads.first().locator("[data-ad]").dispatchEvent("click");
   await expect(ads).toHaveCount(0);
-  await expect(sleep).toBeEnabled();
-  await page.clock.runFor(12_000);
-  await settings.tap();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.clock.runFor(35_000);
+  await page.clock.runFor(65000);
   await expect(ads).toHaveCount(0);
-  await page.getByRole("button", { name: "Продолжить" }).tap();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.clock.runFor(16_000);
-  await expect(ads).toHaveCount(0);
-  await page.clock.runFor(2_500);
-  await expect(sleep).toBeDisabled();
-  await expect(ads).toHaveCount(1);
-  await page.clock.runFor(60_000);
-  await expect(ads).toHaveCount(1);
+  await expect(page.getByLabel("Спи спокойно")).toBeEnabled();
 });
-
 test("slide-back returns to the same swarm minus the clicked window", async ({
   page,
 }) => {
@@ -126,17 +94,13 @@ test("slide-back returns to the same swarm minus the clicked window", async ({
   await page.mouse.up();
 
   const ads = page.locator("[data-spam]");
-  await expect(ads).toHaveCount(INITIAL_COUNT);
+  await expect(ads).toHaveCount(INITIAL_COUNT, { timeout: 8500 });
   const texts = await page.locator("[data-spam] p").allTextContents();
   const clicked = texts[texts.length - 1];
 
-  // Force: the windows drift forever, so the actionability check would wait.
-  // The last window in the DOM paints on top, so nothing intercepts its cross.
-  await page.locator("[data-spam] a").last().click({ force: true });
+  await page.locator("[data-spam] a").last().dispatchEvent("click");
   await expect(page).toHaveURL(/spam\/[a-z]+\.html$/);
-  // The landing page has no back link; the iPhone slide-back handles the way
-  // home.
-  await expect(page.getByRole("link", { name: /НАЗАД/ })).toHaveCount(0);
+  await expect(page.getByLabel("Закрыть рекламу")).toBeVisible();
 
   await page.goBack();
   await expect(ads).toHaveCount(INITIAL_COUNT - 1);
@@ -144,6 +108,15 @@ test("slide-back returns to the same swarm minus the clicked window", async ({
   const remainingTexts = await page.locator("[data-spam] p").allTextContents();
   expect(remainingTexts).not.toContain(clicked);
   expect(remainingTexts).toContain(texts[0]);
+  await expect(page.locator("[data-enter=true]")).toHaveCount(0);
+  await ads.last().locator("a").dispatchEvent("click");
+  await page
+    .getByRole("button", { name: "Закрыть рекламу", exact: true })
+    .first()
+    .waitFor();
+  await expect(page).toHaveURL(/spam\/[a-z]+\.html$/);
+  await page.getByRole("button", { name: "Закрыть рекламу" }).tap();
+  await expect(ads).toHaveCount(INITIAL_COUNT - 2);
 });
 
 test("the trap window plays its own fullscreen show", async ({ page }) => {
@@ -164,6 +137,14 @@ test("the trap window plays its own fullscreen show", async ({ page }) => {
   await expect(show).toBeVisible();
   await expect(show.getByText("NEVER GONNA GIVE YOU UP")).toBeVisible();
 
+  await page.getByLabel("Прогресс и настройки").tap();
+  await page.getByRole("button", { name: "Продолжить" }).tap();
+  await expect(show).toBeVisible();
+  await page.goBack();
+  await expect(show).toHaveCount(0);
+  await expect(page.getByLabel("Прогресс и настройки")).toBeVisible();
+  await page.goForward();
+  await expect(show).toBeVisible();
   // Skipping ends the show early.
   await page.getByRole("button", { name: "Пропустить" }).click();
   await expect(show).toHaveCount(0);
@@ -186,7 +167,7 @@ test("on a desktop window the swarm stays over the phone-shaped column", async (
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const ads = page.locator("[data-spam]");
-  await expect(ads).toHaveCount(INITIAL_COUNT);
+  await expect(ads).toHaveCount(INITIAL_COUNT, { timeout: 8500 });
   // The layer is min(100vw, 55.78dvh) wide and centred.
   const column = Math.min(1440, 0.5578 * 900);
   const left = (1440 - column) / 2;
@@ -198,4 +179,59 @@ test("on a desktop window the swarm stays over the phone-shaped column", async (
     expect(box.x).toBeGreaterThanOrEqual(left - 25);
     expect(box.x + box.width).toBeLessThanOrEqual(left + column + 25);
   }
+});
+test("the slope ad survives a new tab and the gift ends the campaign", async ({
+  page,
+  context,
+}) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: /Зажми/ }).waitFor();
+  await page.evaluate(() => {
+    const key = "daniil-hb.progress.v1";
+    const progress = JSON.parse(localStorage.getItem(key) ?? "{}");
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...progress,
+        started: true,
+        last: "home",
+        visited: ["slope"],
+      }),
+    );
+    localStorage.setItem(
+      "daniil-hb.spam.v2",
+      JSON.stringify({ run: progress.run, ads: [], seen: [] }),
+    );
+    history.replaceState({ run: progress.run, page: "home", depth: 0 }, "");
+  });
+  await page.reload();
+  const slope = page.locator("[data-kind=slope]");
+  await expect(slope.locator("a")).toHaveAttribute("href", /snow.html$/);
+  await slope.getByLabel("Свернуть").dispatchEvent("click");
+  await expect(slope).toHaveAttribute("data-mode", "min");
+  const tab = await context.newPage();
+  await tab.goto("./");
+  await tab.getByRole("button", { name: /Зажми/ }).focus();
+  await tab.keyboard.down("Space");
+  await expect(tab.locator("[data-kind=slope]")).toHaveAttribute(
+    "data-mode",
+    "min",
+  );
+  await tab.keyboard.up("Space");
+  await tab.close();
+  await page.evaluate(() => {
+    const key = "daniil-hb.progress.v1";
+    const progress = JSON.parse(localStorage.getItem(key) ?? "{}");
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...progress,
+        giftReceived: true,
+        visited: ["slope", "sleep"],
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByLabel("Спи спокойно")).toBeEnabled();
+  await expect(page.locator("[data-spam]")).toHaveCount(0);
 });

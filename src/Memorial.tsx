@@ -12,7 +12,7 @@ const Slope = lazy(() => import("./slope/Slope"));
 const Gym = lazy(() => import("./gym/Gym"));
 export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
   const { page, progress, push, back, reset } = nav;
-  const open = page !== "home" && page !== "settings";
+  const open = page !== "home" && page !== "settings" && page !== "rick";
   const [blocked, setBlocked] = useState(true);
   const visited = progress.visited.includes("sleep");
   const settings = useRef<HTMLDialogElement>(null);
@@ -104,6 +104,11 @@ export function Memorial({ nav }: { nav: ReturnType<typeof useNavigation> }) {
           <SpamAds
             key={progress.run}
             run={progress.run}
+            visited={progress.visited}
+            giftReceived={progress.giftReceived}
+            rickOpen={nav.rickOpen}
+            openRick={() => push("rick")}
+            closeRick={back}
             paused={page === "settings"}
             onBlocked={setBlocked}
           />
